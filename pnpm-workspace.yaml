@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+# Refuse npm versions younger than 3 days: hijacked releases are usually caught and pulled within hours.
+# Setting it explicitly also makes it strict (no silent fallback to a fresh version).
+minimumReleaseAge: 4320
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

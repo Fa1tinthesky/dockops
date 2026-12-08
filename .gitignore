@@ -1,0 +1,11 @@
+node_modules/
+coverage/
+.env*
+!.env.example
+*.log
+.DS_Store
+# impeccable runtime folders (decision mocks, screenshots); briefs and PRODUCT.md stay committed
+.impeccable/mocks/
+.impeccable/shots/
+.impeccable/review/
+.impeccable/reference/
