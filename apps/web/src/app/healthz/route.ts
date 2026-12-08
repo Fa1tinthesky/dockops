@@ -1,4 +1,4 @@
-// Liveness only: answers if the Node process serves requests. A DB readiness check arrives with the API and its database client (step 3).
+// Liveness only: answers if the Node process serves requests. /readyz also checks the database.
 export function GET() {
   return Response.json({ status: "ok" });
 }
