@@ -13,6 +13,7 @@ import type {
 } from "@/lib/api/schemas";
 import { db, page, tx, type Queryable } from "@/lib/db";
 import { ITEM_COLUMNS } from "@/lib/items";
+import { emptyCounts, type Counts } from "@/lib/order-board";
 import { canTransition, nextStates, type OrderStatus } from "@/lib/order-state";
 import { trackingNumber } from "@/lib/shipping";
 
@@ -233,4 +234,62 @@ export async function listPickList(): Promise<PickLine[]> {
      order by i.shelf, i.id`,
   );
   return rows;
+}
+
+export type BoardOrder = Pick<
+  Order,
+  | "id"
+  | "status"
+  | "previous_status"
+  | "customer_name"
+  | "address"
+  | "next_statuses"
+> & {
+  updated_at: string;
+  items: {
+    id: number;
+    shelf: string | null;
+    title: string;
+    authors: string[];
+  }[];
+  shipment: { carrier: string; tracking_no: string } | null;
+};
+
+/** Orders per status, every status present (zero when empty). */
+export async function orderCounts(): Promise<Counts> {
+  const { rows } = await db().query<{ status: OrderStatus; n: number }>(
+    "select status, count(*)::int as n from orders group by status",
+  );
+  const counts = emptyCounts();
+  for (const r of rows) counts[r.status] = r.n;
+  return counts;
+}
+
+/** One status's orders with their copies and label, longest waiting first: the queue a person works through. */
+export async function listBoardOrders(
+  status: OrderStatus,
+  limit: number,
+): Promise<BoardOrder[]> {
+  const { rows } = await db().query<Omit<BoardOrder, "next_statuses">>(
+    `select o.id, o.status, o.previous_status, o.customer_name, o.address, o.updated_at,
+       coalesce(json_agg(json_build_object('id', i.id, 'shelf', i.shelf, 'title', i.title, 'authors', i.authors)
+                order by i.shelf, i.id) filter (where i.id is not null), '[]') as items,
+       (select json_build_object('carrier', s.carrier, 'tracking_no', s.tracking_no)
+          from shipments s where s.order_id = o.id) as shipment
+     from orders o
+     left join order_items oi on oi.order_id = o.id
+     left join items i on i.id = oi.item_id
+     where o.status = $1
+     group by o.id
+     order by o.updated_at, o.id
+     limit $2`,
+    [status, limit],
+  );
+  return rows.map((r) => ({
+    ...r,
+    next_statuses: nextStates({
+      status: r.status,
+      previousStatus: r.previous_status,
+    }),
+  }));
 }

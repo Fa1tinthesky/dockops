@@ -10,7 +10,7 @@ import { isTyping } from "@/lib/intake";
 const screens = [
   { name: "Board", key: "B", href: "/" },
   { name: "Intake", key: "I", href: "/intake" },
-  { name: "Orders", key: "O", step: 5 },
+  { name: "Orders", key: "O", href: "/orders" },
   { name: "Pick", key: "P", step: 5 },
   { name: "Labels", key: "L", step: 5 },
   { name: "Agent", key: "A", step: 7 },

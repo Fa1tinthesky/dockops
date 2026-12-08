@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { get, params, post } from "@/../test/http";
 import { db } from "@/lib/db";
+import { listBoardOrders, orderCounts } from "@/lib/orders";
 import { GET as label } from "./[id]/label.pdf/route";
 import { GET as getOrder } from "./[id]/route";
 import { POST as shipment } from "./[id]/shipment/route";
@@ -322,5 +323,24 @@ describe("orders API", () => {
     expect(lines.some((l) => l.order_id === notYet)).toBe(false);
     const shelves = lines.map((l) => l.shelf);
     expect(shelves).toEqual([...shelves].sort());
+  });
+
+  it("counts every status and queues one status longest-waiting first, with copies and label", async () => {
+    const first = await orderAt("packed", 2);
+    const second = await orderAt("packed", 1);
+    await buyLabel(first, "GLS");
+    const counts = await orderCounts();
+    expect(Object.keys(counts)).toHaveLength(8);
+    expect(counts.packed).toBeGreaterThanOrEqual(2);
+
+    const queue = await listBoardOrders("packed", 500);
+    expect(queue.every((o) => o.status === "packed")).toBe(true);
+    const ids = queue.map((o) => o.id);
+    expect(ids.indexOf(second)).toBeGreaterThan(ids.indexOf(first)); // packed earlier, so it has waited longer
+    const mine = queue.find((o) => o.id === first)!;
+    expect(mine.items).toHaveLength(2);
+    expect(mine.shipment?.carrier).toBe("GLS");
+    expect(mine.next_statuses).toEqual(["shipped", "exception"]);
+    expect(queue.find((o) => o.id === second)!.shipment).toBeNull();
   });
 });
