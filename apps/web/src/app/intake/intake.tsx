@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Kbd } from "@/components/kbd";
+import { Mono, signText } from "@/components/mono";
 import { SignBand } from "@/components/sign-band";
 import type { BookInfo } from "@/lib/api/schemas";
 import {
@@ -20,7 +21,6 @@ import {
   parsePriceCzk,
   parseSession,
   scanDetector,
-  type SignPart,
 } from "@/lib/intake";
 import { toIsbn13 } from "@/lib/isbn";
 import { Camera } from "./camera";
@@ -33,15 +33,6 @@ const field =
   "h-11 w-full border-2 border-ink bg-white px-3 text-lg aria-[invalid=true]:border-alert";
 const secondary =
   "flex h-11 items-center gap-2 border-2 border-ink px-3 font-semibold whitespace-nowrap hover:bg-well";
-const Mono = ({ children }: { children: React.ReactNode }) => (
-  <span className="font-mono text-[0.9em] font-semibold whitespace-nowrap [word-spacing:-0.3em]">
-    {children}
-  </span>
-);
-const signText = (parts: SignPart[]) =>
-  parts.map((p, i) =>
-    typeof p === "string" ? p : <Mono key={i}>{p.code}</Mono>,
-  );
 
 export function Intake() {
   const [isbnInput, setIsbnInput] = useState("");

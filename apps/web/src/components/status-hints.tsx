@@ -20,6 +20,12 @@ const hints: Record<string, Hint[]> = {
     { keys: ["C"], label: "camera" },
     { keys: ["Ctrl", "Z"], label: "withdraw last" },
   ],
+  "/orders": [
+    { keys: ["↑", "↓"], label: "order" },
+    { keys: ["1", "8"], label: "status", range: true },
+    { keys: ["Enter"], label: "next step" },
+    { keys: ["X"], label: "exception" },
+  ],
 };
 
 export function StatusHints() {
