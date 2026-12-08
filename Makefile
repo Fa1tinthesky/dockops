@@ -1,8 +1,10 @@
 # Every target runs from the repo root. `make help` lists them.
 COMPOSE := docker compose -f infra/docker-compose.yml $(if $(wildcard .env),--env-file .env)
 TRACKER := services/tracker
+# For processes on the host (make dev, make test-api). Matches the compose defaults; override if you changed .env.
+export DATABASE_URL ?= postgres://dockops:dockops@localhost:5433/dockops
 
-.PHONY: help dev test test-db lint fmt up down migrate seed db-reset k8s-up
+.PHONY: help dev test test-db test-api lint fmt up down migrate seed db-reset k8s-up
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-9s %s\n", $$1, $$2}'
@@ -17,6 +19,9 @@ test: ## Unit tests: Vitest and go test with the race detector
 
 test-db: ## SQL tests on a throwaway database: migrate twice, seed, supabase/tests
 	$(COMPOSE) run --rm migrate sh infra/db/test.sh
+
+test-api: ## API integration tests (Vitest) on a throwaway database; needs psql and make up or make dev
+	pnpm --filter web test:db
 
 lint: ## Prettier check, ESLint, TypeScript, gofmt, go vet
 	pnpm format:check
