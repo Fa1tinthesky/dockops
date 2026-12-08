@@ -1,0 +1,142 @@
+// The OpenAPI document, generated from the same Zod schemas the routes validate with, so it cannot drift from them.
+import {
+  OpenAPIRegistry,
+  OpenApiGeneratorV31,
+  type ResponseConfig,
+} from "@asteasolutions/zod-to-openapi";
+import { z } from "zod";
+import {
+  IdempotencyKey,
+  Item,
+  ItemQuery,
+  NewItem,
+  NewOrder,
+  OrderDetail,
+  OrderQuery,
+  Order,
+  pageOf,
+  Problem,
+  Transition,
+} from "./schemas";
+
+const json = <T extends z.ZodType>(
+  description: string,
+  schema: T,
+): ResponseConfig => ({
+  description,
+  content: { "application/json": { schema } },
+});
+const problem = (description: string): ResponseConfig => ({
+  description,
+  content: { "application/problem+json": { schema: Problem } },
+});
+const body = <T extends z.ZodType>(schema: T) => ({
+  body: { required: true, content: { "application/json": { schema } } },
+});
+const idParam = z.object({ id: z.string().regex(/^\d+$/) });
+const writeErrors = {
+  403: problem("Origin not allowed (cross-site request)"),
+  415: problem("Content-Type is not application/json"),
+  422: problem("Validation failed; errors lists each problem"),
+};
+
+export function openApiDocument() {
+  const r = new OpenAPIRegistry();
+
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/items",
+    summary: "List copies, oldest first",
+    request: { query: ItemQuery },
+    responses: {
+      200: json("A page of items", pageOf(Item)),
+      422: problem("Invalid query"),
+    },
+  });
+  r.registerPath({
+    method: "post",
+    path: "/api/v1/items",
+    summary: "Add a copy to stock",
+    request: body(NewItem),
+    responses: { 201: json("Created", Item), ...writeErrors },
+  });
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/items/{id}",
+    summary: "One copy",
+    request: { params: idParam },
+    responses: { 200: json("The item", Item), 404: problem("No such item") },
+  });
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/orders",
+    summary: "List orders, oldest first",
+    request: { query: OrderQuery },
+    responses: {
+      200: json("A page of orders", pageOf(Order)),
+      422: problem("Invalid query"),
+    },
+  });
+  r.registerPath({
+    method: "post",
+    path: "/api/v1/orders",
+    summary: "Place an order for in-stock copies",
+    request: {
+      ...body(NewOrder),
+      headers: z.object({
+        "Idempotency-Key": IdempotencyKey.optional().meta({
+          description:
+            "Retries with the same key return the first order (200) instead of creating another",
+        }),
+      }),
+    },
+    responses: {
+      201: json("Created", OrderDetail),
+      200: json(
+        "Replay of an earlier request with the same Idempotency-Key",
+        OrderDetail,
+      ),
+      ...writeErrors,
+      409: problem(
+        "A copy is missing, not in stock, or already in another order",
+      ),
+    },
+  });
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/orders/{id}",
+    summary: "One order with its items (in shelf order) and shipment",
+    request: { params: idParam },
+    responses: {
+      200: json("The order", OrderDetail),
+      404: problem("No such order"),
+    },
+  });
+  r.registerPath({
+    method: "post",
+    path: "/api/v1/orders/{id}/transitions",
+    summary: "Move an order one step through the state machine",
+    description:
+      "received → listed → reserved → picked → packed → shipped → delivered; any state → exception; " +
+      "exception → the state it came from. Reserving marks the copies reserved; shipping marks them sold.",
+    request: { params: idParam, ...body(Transition) },
+    responses: {
+      200: json("The order after the transition", OrderDetail),
+      ...writeErrors,
+      404: problem("No such order"),
+      409: problem(
+        "Illegal transition (allowed lists the legal ones) or stock changed",
+      ),
+    },
+  });
+
+  return new OpenApiGeneratorV31(r.definitions).generateDocument({
+    openapi: "3.1.0",
+    info: {
+      title: "DOCK/OPS API",
+      version: "0.1.0",
+      description:
+        "Warehouse console API. Errors use application/problem+json (RFC 9457).",
+    },
+  });
+}
