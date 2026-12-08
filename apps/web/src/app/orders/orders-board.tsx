@@ -14,19 +14,24 @@ import type { BoardOrder } from "@/lib/orders";
 type Row = Omit<BoardOrder, "updated_at"> & { waiting: string };
 type Notice = { id: number; title: string; detail: string };
 
-const STEP: Partial<Record<OrderStatus, string>> = {
-  listed: "List",
-  reserved: "Reserve",
-  picked: "Mark picked",
-  packed: "Mark packed",
-  shipped: "Mark shipped",
-  delivered: "Mark delivered",
+// Each step's button, and what it says while the request is in flight (DESIGN.md: a busy primary says what it is doing).
+const STEP: Partial<Record<OrderStatus, [string, string]>> = {
+  listed: ["List", "Listing…"],
+  reserved: ["Reserve", "Reserving…"],
+  picked: ["Mark picked", "Marking picked…"],
+  packed: ["Mark packed", "Marking packed…"],
+  shipped: ["Mark shipped", "Shipping…"],
+  delivered: ["Mark delivered", "Marking delivered…"],
 };
 
 /** The legal step Enter takes: the forward step, or for an exception the requeue. */
 const forward = (o: Row) => o.next_statuses.find((s) => s !== "exception");
-const stepLabel = (o: Row, to: OrderStatus) =>
-  o.status === "exception" ? `Requeue to ${to}` : STEP[to];
+const stepLabel = (o: Row, to: OrderStatus, busy = false) =>
+  o.status === "exception"
+    ? busy
+      ? "Requeuing…"
+      : `Requeue to ${to}`
+    : STEP[to]?.[busy ? 1 : 0];
 const sentence = (s: string) =>
   `${s[0].toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}`;
 
@@ -41,18 +46,30 @@ export function OrdersBoard({
   sign: BoardSign & { figure: number };
   orders: Row[];
 }) {
+  // Orders this page moved, hidden at once so a quick second Enter acts on the next order, not on a stale row.
+  // Tied to the orders array they were hidden from: the refreshed list from the server replaces them.
+  const [gone, setGone] = useState<{ from: Row[]; ids: number[] }>({
+    from: orders,
+    ids: [],
+  });
+  const hidden = gone.from === orders ? gone.ids : [];
+  const queue = orders.filter((o) => !hidden.includes(o.id));
   const router = useRouter();
   const [selected, setSelected] = useState(0);
   const [confirm, setConfirm] = useState<number | null>(null); // order waiting for a second X
   const [notice, setNotice] = useState<Notice | null>(null);
   const busy = useRef(false);
+  const [pending, setPending] = useState<number | null>(null);
   const selectedRow = useRef<HTMLTableRowElement>(null);
   // After a step the order leaves this queue and the next oldest slides up under the same index.
-  const current = orders[Math.min(selected, orders.length - 1)];
+  const current = queue[Math.min(selected, queue.length - 1)];
+  const currentId = current?.id;
+  const currentStop = useRef<HTMLAnchorElement>(null);
 
   async function move(id: number, to: OrderStatus) {
     if (busy.current) return; // a double Enter must not try the step twice
     busy.current = true;
+    setPending(id);
     setConfirm(null);
     try {
       const res = await fetch(`/api/v1/orders/${id}/transitions`, {
@@ -60,8 +77,13 @@ export function OrdersBoard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ to }),
       });
-      if (res.ok) setNotice(null);
-      else {
+      if (res.ok) {
+        setNotice(null);
+        setGone((g) => ({
+          from: orders,
+          ids: g.from === orders ? [...g.ids, id] : [id],
+        }));
+      } else {
         const p = await res.json().catch(() => null);
         setNotice({
           id,
@@ -79,6 +101,7 @@ export function OrdersBoard({
       });
     } finally {
       busy.current = false;
+      setPending(null);
     }
   }
 
@@ -91,9 +114,18 @@ export function OrdersBoard({
     }
   }
 
+  // Focus follows the selection, so a screen reader announces each order and Enter never lands on a stale button.
   useEffect(() => {
     selectedRow.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+    selectedRow.current
+      ?.querySelector<HTMLElement>("[data-row]")
+      ?.focus({ preventScroll: true });
+  }, [currentId]);
+
+  // On a phone the strip scrolls sideways: bring the open stop into view.
+  useEffect(() => {
+    currentStop.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -105,6 +137,14 @@ export function OrdersBoard({
         isTyping(e.target)
       )
         return;
+      // A pending "send to exception?" is answered only by X; any other key cancels it, and Enter does nothing else.
+      if (confirm !== null && e.key !== "x" && e.key !== "X") {
+        setConfirm(null);
+        if (e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          return;
+        }
+      }
       const stop = Number(e.key);
       if (
         Number.isInteger(stop) &&
@@ -115,7 +155,7 @@ export function OrdersBoard({
         router.push(`/orders?status=${ORDER_STATUSES[stop - 1]}`);
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
-        const last = Math.max(orders.length - 1, 0);
+        const last = Math.max(queue.length - 1, 0);
         const from = Math.min(selected, last);
         setSelected(
           e.key === "ArrowDown"
@@ -125,8 +165,11 @@ export function OrdersBoard({
         setConfirm(null);
         setNotice(null);
       } else if (e.key === "Enter" && current) {
-        // Enter on a focused link or button already means that control.
-        if (e.target instanceof Element && e.target.closest("a, button"))
+        // Enter on a focused link or action button already means that control; the row's own button does not.
+        if (
+          e.target instanceof Element &&
+          e.target.closest("a, button:not([data-row])")
+        )
           return;
         const to = forward(current);
         if (!to) return;
@@ -153,6 +196,7 @@ export function OrdersBoard({
           detail={notice.detail}
           figure={String(notice.id)}
           figureLabel="order"
+          figureMono
         />
       ) : confirm !== null ? (
         <SignBand
@@ -167,6 +211,7 @@ export function OrdersBoard({
           ])}
           figure={String(confirm)}
           figureLabel="order"
+          figureMono
         />
       ) : (
         <SignBand
@@ -178,7 +223,10 @@ export function OrdersBoard({
         />
       )}
 
-      <nav aria-label="Order status" className="overflow-x-auto px-6 md:px-10">
+      <nav
+        aria-label="Order status"
+        className="overflow-x-auto px-6 [mask-image:linear-gradient(to_right,black_90%,transparent)] md:px-10 md:[mask-image:none]"
+      >
         <ol className="flex min-w-[52rem] pt-6">
           {ORDER_STATUSES.map((s, i) => {
             const exception = s === "exception";
@@ -197,6 +245,7 @@ export function OrdersBoard({
                 )}
                 <Link
                   href={`/orders?status=${s}`}
+                  ref={on ? currentStop : undefined}
                   aria-current={on ? "page" : undefined}
                   aria-keyshortcuts={String(i + 1)}
                   className={`group relative block py-2 pr-2 hover:underline ${exception ? "text-alert" : ""}`}
@@ -225,7 +274,7 @@ export function OrdersBoard({
         aria-label={`${statusLabel(status)} orders`}
         className="px-6 pt-6 pb-10 md:px-10"
       >
-        {orders.length === 0 ? (
+        {queue.length === 0 ? (
           <p className="border-t-2 border-ink py-6 text-lg">
             No orders are {status === "exception" ? "in exception" : status}{" "}
             right now.
@@ -250,7 +299,7 @@ export function OrdersBoard({
               </tr>
             </thead>
             <tbody>
-              {orders.map((o, i) => {
+              {queue.map((o, i) => {
                 const on = o === current;
                 const to = forward(o);
                 const needsLabel = to === "shipped" && !o.shipment;
@@ -259,6 +308,7 @@ export function OrdersBoard({
                     <tr
                       ref={on ? selectedRow : undefined}
                       aria-current={on ? "true" : undefined}
+                      data-surface={on ? "dark" : undefined} // yellow focus ring on the ink row
                       className={
                         on ? "bg-ink text-white" : "border-b border-well"
                       }
@@ -266,6 +316,7 @@ export function OrdersBoard({
                       <td className="py-3 pr-4 pl-3">
                         <button
                           type="button"
+                          data-row
                           onClick={() => setSelected(i)}
                           className="font-mono font-semibold tabular-nums hover:underline"
                           aria-label={`Order ${o.id}, ${o.customer_name}`}
@@ -312,6 +363,8 @@ export function OrdersBoard({
                           <OrderDetail
                             order={o}
                             to={to}
+                            needsLabel={needsLabel}
+                            pending={pending === o.id}
                             onMove={move}
                             onException={() => askException(o)}
                           />
@@ -338,11 +391,15 @@ export function OrdersBoard({
 function OrderDetail({
   order: o,
   to,
+  needsLabel,
+  pending,
   onMove,
   onException,
 }: {
   order: Row;
   to: OrderStatus | undefined;
+  needsLabel: boolean;
+  pending: boolean;
   onMove: (id: number, to: OrderStatus) => void;
   onException: () => void;
 }) {
@@ -369,15 +426,23 @@ function OrderDetail({
         )}
       </p>
       <div className="flex flex-wrap gap-3 md:col-span-2">
-        {to && (
-          <button
-            type="button"
-            onClick={() => onMove(o.id, to)}
-            className="flex h-12 items-center gap-3 bg-ink px-5 text-lg font-bold text-white hover:bg-frame"
-          >
-            {stepLabel(o, to)}
-            <Kbd>Enter</Kbd>
-          </button>
+        {/* Enter still asks the server, so a missing label is refused with its reason in the sign band. */}
+        {needsLabel ? (
+          <p className="flex h-12 items-center text-lg font-semibold">
+            No label yet: print it on the Labels screen.
+          </p>
+        ) : (
+          to && (
+            <button
+              type="button"
+              onClick={() => onMove(o.id, to)}
+              aria-disabled={pending}
+              className="flex h-12 items-center gap-3 bg-ink px-5 text-lg font-bold text-white hover:bg-frame aria-disabled:cursor-progress"
+            >
+              {stepLabel(o, to, pending)}
+              <Kbd>Enter</Kbd>
+            </button>
+          )
         )}
         {o.next_statuses.includes("exception") && (
           <button

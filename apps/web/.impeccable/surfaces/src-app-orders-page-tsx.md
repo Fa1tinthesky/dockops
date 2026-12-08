@@ -17,7 +17,7 @@ OWN-WORLD: Terminal Yellow as recorded in DESIGN.md. Route line: 4px ink rule wi
 
 STORY: The sign band names the one status that needs a person now (exception first, then the earliest step with orders waiting) and the stop opens on it. Arrow keys walk the oldest-first queue; Enter takes the legal next step (or requeues an exception); X asks once in the sign band, X again sends to exception, Esc keeps. A refused step (shipping without a label) re-signs as an alert with the server's reason.
 
-FIRST VIEWPORT: Shell header with Orders current; sign band (pictogram, message, figure = orders in that status). Route strip of eight stops, keys 1-8, under the band. Full-width table: Order, Customer, City, Copies, Shelves, Waiting, Next step; selected row expanded inline. Status bar: arrows, 1-8, Enter, X.
+FIRST VIEWPORT: Shell header with Orders current; sign band (pictogram, message, figure = orders in that status). Route strip of eight stops, keys 1-8, under the band. Full-width table: Order, Customer, City, Copies, First shelf, Waiting, Next step; selected row expanded inline. Status bar: arrows, 1-8, Enter, X.
 
 FORM: Route strip and table, dealt structure (my list position 3 of 7). seed:c0badb1bf900d5d7. Signature move: the route line of the state machine, the one place the strict order of steps is visible, doubling as the filter.
 

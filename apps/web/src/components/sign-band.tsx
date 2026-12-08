@@ -4,6 +4,8 @@ type SignBandProps = {
   detail: React.ReactNode;
   figure: string;
   figureLabel: string;
+  /** Set when the figure is a code (an order ID, a shelf), which DESIGN.md sets in mono. */
+  figureMono?: boolean;
 };
 
 // Authored pictograms: one stroke weight, square caps, drawn on the black inset like airport sign plates.
@@ -19,6 +21,7 @@ export function SignBand({
   detail,
   figure,
   figureLabel,
+  figureMono = false,
 }: SignBandProps) {
   return (
     <section
@@ -50,7 +53,9 @@ export function SignBand({
         </p>
       </div>
       <p className="col-span-2 leading-none font-bold md:col-span-1 md:text-right">
-        <span className="block text-6xl tabular-nums md:text-8xl">
+        <span
+          className={`block tabular-nums ${figureMono ? "font-mono text-5xl md:text-7xl" : "text-6xl md:text-8xl"}`}
+        >
           {figure}
         </span>
         <span className="text-base font-semibold md:text-lg">

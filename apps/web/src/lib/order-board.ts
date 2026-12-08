@@ -28,9 +28,9 @@ const SIGNS: [
       icon: "alert",
       message: `${n} ${one ? "order is" : "orders are"} stuck in exception`,
       detail: [
-        `Fix what stopped ${one ? "it" : "them"}, then press `,
+        `Check ${one ? "it" : "each one"}, then press `,
         enter,
-        ` to send ${one ? "it" : "each"} back where it was.`,
+        " to send it back where it was.",
       ],
       figureLabel: "in exception",
     }),
