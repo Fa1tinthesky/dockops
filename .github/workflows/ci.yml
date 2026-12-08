@@ -44,8 +44,29 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Same digest as infra/docker-compose.yml. Dependabot does not track service images: bump both together.
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: migrate twice, seed, SQL tests
+        run: sh infra/db/test.sh
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+
   images:
-    needs: [web, tracker]
+    needs: [web, tracker, db]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
