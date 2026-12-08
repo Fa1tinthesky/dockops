@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { get, params, post } from "@/../test/http";
 import { GET as getItem } from "./[id]/route";
@@ -83,6 +84,33 @@ describe("items API", () => {
       params({ id: String(item.id) }),
     );
     expect(await fetched.json()).toEqual(item);
+  });
+
+  it("returns the first copy when a save is retried with the same Idempotency-Key", async () => {
+    const key = randomUUID();
+    const save = () =>
+      createItem(
+        post("/api/v1/items", newItem, { "idempotency-key": key }),
+        {},
+      );
+    const [a, b] = await Promise.all([save(), save()]); // concurrent, as a double Enter would be
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    const [first, second] = await Promise.all([a.json(), b.json()]);
+    expect(second.id).toBe(first.id);
+
+    const retry = await save(); // later, after a lost reply
+    expect(retry.status).toBe(200);
+    expect((await retry.json()).id).toBe(first.id);
+  });
+
+  it("400s an empty or oversized Idempotency-Key", async () => {
+    for (const key of ["", "x".repeat(201)]) {
+      const res = await createItem(
+        post("/api/v1/items", newItem, { "idempotency-key": key }),
+        {},
+      );
+      expect(res.status).toBe(400);
+    }
   });
 
   it("accepts a pre-ISBN book", async () => {

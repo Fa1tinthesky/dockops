@@ -1,6 +1,7 @@
 import { DatabaseError } from "pg";
 import { z } from "zod";
 import { allowedOrigins } from "./origins";
+import { IdempotencyKey } from "./schemas";
 
 /** Thrown anywhere under a route handler; route() turns it into a problem+json response. */
 export class ApiError extends Error {
@@ -100,6 +101,18 @@ function validate<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
     });
   }
   return result.data;
+}
+
+/** The optional Idempotency-Key header of a create request; null when absent. */
+export function readIdempotencyKey(req: Request): string | null {
+  const raw = req.headers.get("idempotency-key");
+  if (raw === null) return null;
+  const key = IdempotencyKey.safeParse(raw);
+  if (!key.success)
+    throw new ApiError(400, "Invalid Idempotency-Key", {
+      detail: "1 to 200 characters",
+    });
+  return key.data;
 }
 
 /** Path ids: a malformed id cannot name a resource, so it is a 404 like any unknown id. */
