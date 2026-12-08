@@ -58,7 +58,7 @@ const SIGNS: [
     (n, one) => ({
       icon: "arrow",
       message: `Pick ${n} ${one ? "order" : "orders"}`,
-      detail: ["Fetch the copies by shelf, then press ", enter, "."],
+      detail: ["Press ", { code: "P" }, " for the pick list in shelf order."],
       figureLabel: "to pick",
     }),
   ],

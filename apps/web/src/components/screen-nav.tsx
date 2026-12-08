@@ -11,7 +11,7 @@ const screens = [
   { name: "Board", key: "B", href: "/" },
   { name: "Intake", key: "I", href: "/intake" },
   { name: "Orders", key: "O", href: "/orders" },
-  { name: "Pick", key: "P", step: 5 },
+  { name: "Pick", key: "P", href: "/pick" },
   { name: "Labels", key: "L", step: 5 },
   { name: "Agent", key: "A", step: 7 },
 ] as const;
