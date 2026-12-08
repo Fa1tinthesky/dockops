@@ -1,0 +1,37 @@
+# Every target runs from the repo root. `make help` lists them.
+COMPOSE := docker compose -f infra/docker-compose.yml $(if $(wildcard .env),--env-file .env)
+TRACKER := services/tracker
+
+.PHONY: help dev test lint fmt up down k8s-up
+
+help: ## List targets
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
+
+dev: ## Postgres in Docker; web and tracker on the host with hot reload
+	$(COMPOSE) up -d postgres
+	trap 'kill 0' INT TERM EXIT; pnpm --filter web dev & (cd $(TRACKER) && go run ./cmd/tracker) & wait
+
+test: ## Unit tests: Vitest and go test with the race detector
+	pnpm --filter web test
+	cd $(TRACKER) && go test -race ./...
+
+lint: ## Prettier check, ESLint, TypeScript, gofmt, go vet
+	pnpm format:check
+	pnpm --filter web lint
+	pnpm --filter web typecheck
+	@test -z "$$(gofmt -l $(TRACKER))" || { gofmt -l $(TRACKER); echo "run make fmt"; exit 1; }
+	cd $(TRACKER) && go vet ./...
+
+fmt: ## Rewrite files with Prettier and gofmt
+	pnpm format
+	gofmt -w $(TRACKER)
+
+up: ## Build images and start the whole stack
+	$(COMPOSE) up -d --build
+	@echo "web http://localhost:3000  grafana http://localhost:3001  prometheus http://localhost:9090"
+
+down: ## Stop the stack (data volume kept; add -v by hand to wipe it)
+	$(COMPOSE) down
+
+k8s-up: ## Create a kind cluster and deploy (arrives in step 9)
+	@echo "k8s-up is not implemented yet: it arrives in step 9"; exit 1
