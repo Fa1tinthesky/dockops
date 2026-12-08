@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+/* Airport sign system: yellow only marks "your next action"; black carries type and chrome. */
+@theme {
+  --color-sign: #ffcc00;
+  --color-ink: #0b0b0b;
+  --color-frame: #1a1a1a;
+  --color-well: #e6e6e6;
+  --color-muted: #9a9a9a;
+  --color-alert: #c4271a;
+}
+
+@theme inline {
+  --font-sans: var(--font-hind), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    scrollbar-color: var(--color-frame) var(--color-well);
+  }
+
+  body {
+    caret-color: var(--color-ink);
+  }
+
+  ::selection {
+    background: var(--color-sign);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  /* On black chrome a black ring disappears; use sign yellow there. */
+  [data-surface="dark"] :focus-visible {
+    outline-color: var(--color-sign);
+  }
+}
