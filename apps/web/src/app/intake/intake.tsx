@@ -19,6 +19,7 @@ import {
   type Notice,
   parsePriceCzk,
   parseSession,
+  scanDetector,
   type SignPart,
 } from "@/lib/intake";
 import { toIsbn13 } from "@/lib/isbn";
@@ -69,6 +70,8 @@ export function Intake() {
   const lookupSeq = useRef(0); // a slower, older lookup must not overwrite a newer scan
   // One key per copy being entered: a retried save after a lost reply returns the first copy, not a second one.
   const saveKey = useRef(newIdempotencyKey());
+  const scanner = useRef(scanDetector());
+  const shelfBeforeScan = useRef(""); // a scan can start while the shelf field has focus; it must not keep the digits
 
   // Rendered in the browser only (see intake-client.tsx), so state can start from browser storage directly.
   useEffect(() => {
@@ -295,6 +298,24 @@ export function Intake() {
 
     const onKey = (e: KeyboardEvent) => {
       const inIsbn = e.target === isbnRef.current;
+      // A barcode scanner can fire wherever focus is. The ISBN field handles its own Enter; everywhere else,
+      // keys at scanner speed must not act as shortcuts, and the closing Enter is a new scan, not Save.
+      if (!inIsbn && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const { fast, scan } = scanner.current(e.key, e.timeStamp);
+        if (!fast) shelfBeforeScan.current = shelfRef.current?.value ?? "";
+        if (scan) {
+          e.preventDefault();
+          clear(); // the next book replaces the unsaved one, as Esc would
+          setShelf(shelfBeforeScan.current);
+          setIsbnInput(scan);
+          void runLookup(scan);
+          return;
+        }
+        if (fast && e.key.length === 1) {
+          if (!isTyping(e.target)) e.preventDefault();
+          return;
+        }
+      }
       if (e.key === "Escape") {
         // Esc backs out of the innermost thing only: the question, then the camera, then the copy.
         e.preventDefault();
@@ -342,6 +363,7 @@ export function Intake() {
     focusAfterGrade,
     form,
     lastCopy,
+    runLookup,
     startManual,
   ]);
 
