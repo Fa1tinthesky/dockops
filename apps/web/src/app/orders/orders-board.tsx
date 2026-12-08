@@ -413,7 +413,11 @@ function OrderDetail({
         {/* Enter still asks the server, so a missing label is refused with its reason in the sign band. */}
         {needsLabel ? (
           <p className="flex h-12 items-center text-lg font-semibold">
-            No label yet: print it on the Labels screen.
+            No label yet: print it on the{" "}
+            <Link href="/labels" className="underline underline-offset-4">
+              Labels screen
+            </Link>
+            .
           </p>
         ) : (
           to && (
