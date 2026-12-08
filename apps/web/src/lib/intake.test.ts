@@ -8,6 +8,7 @@ import {
   nextSign,
   parsePriceCzk,
   parseSession,
+  scanDetector,
   type SignPart,
 } from "./intake";
 
@@ -205,5 +206,42 @@ describe("nextSign", () => {
       icon: "alert",
       message: "That is not an ISBN",
     });
+  });
+});
+
+describe("scanDetector", () => {
+  // Feeds keys at a fixed interval (ms) and returns the last result.
+  const feed = (keys: string[], every: number, start = 1000) => {
+    const key = scanDetector();
+    return keys.map((k, i) => key(k, start + i * every)).at(-1)!;
+  };
+  const scan = [..."9780441569595", "Enter"];
+
+  it("reads a scanner burst ending in Enter as a scan", () => {
+    expect(feed(scan, 8)).toEqual({ fast: true, scan: "9780441569595" });
+  });
+
+  it("keeps the X of an ISBN-10 typed with Shift", () => {
+    expect(feed([..."080442957", "Shift", "X", "Enter"], 8).scan).toBe(
+      "080442957X",
+    );
+  });
+
+  it("never mistakes a person typing for a scan", () => {
+    expect(feed(scan, 120)).toEqual({ fast: false, scan: null });
+  });
+
+  it("ignores a short burst, such as a held key, and a fast Enter after slow typing", () => {
+    expect(feed([..."1111", "Enter"], 30).scan).toBeNull();
+    const key = scanDetector();
+    [..."9780441569595"].forEach((k, i) => key(k, 1000 + i * 120));
+    expect(key("Enter", 1000 + 12 * 120 + 10).scan).toBeNull();
+  });
+
+  it("marks every key after the first in a burst as fast, so they skip shortcuts", () => {
+    const key = scanDetector();
+    expect(key("9", 1000).fast).toBe(false); // the first key cannot be told apart; a book barcode starts with 9
+    expect(key("7", 1008).fast).toBe(true);
+    expect(key("4", 1016).fast).toBe(true);
   });
 });

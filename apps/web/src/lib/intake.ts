@@ -263,3 +263,28 @@ export function nextSign(s: {
     detail: ["Check the copy card first: it is what goes into stock."],
   };
 }
+
+/**
+ * Tells a USB barcode scanner from a person. A scanner "types" the whole code a few ms per key and ends with
+ * Enter; nobody types 10+ keys under 50 ms apart. Feed it every keydown (key name and event time in ms).
+ * `fast` means this key came at scanner speed; `scan` is the code when a scan just ended with Enter.
+ */
+export function scanDetector(gapMs = 50, minLength = 10) {
+  let chars = "";
+  let last = -Infinity;
+  return (
+    key: string,
+    time: number,
+  ): { fast: boolean; scan: string | null } => {
+    const fast = time - last <= gapMs;
+    last = time;
+    if (key === "Shift") return { fast, scan: null }; // scanners press Shift for an ISBN-10 "X"
+    if (key === "Enter") {
+      const scan = fast && chars.length >= minLength ? chars : null;
+      chars = "";
+      return { fast, scan };
+    }
+    chars = key.length === 1 ? (fast ? chars + key : key) : "";
+    return { fast, scan: null };
+  };
+}
