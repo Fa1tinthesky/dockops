@@ -1,0 +1,182 @@
+// Request and response shapes. Zod validates requests; the same schemas generate the OpenAPI spec and the TS types.
+// JSON fields use the database column names (snake_case, like Stripe or GitHub), so rows need no mapping layer.
+// Request schemas are strict: an unknown field such as "status" is a 422, not silently ignored.
+import { z } from "zod";
+import { isIsbn13 } from "@/lib/isbn";
+import { ORDER_STATUSES } from "@/lib/order-state";
+
+const Id = z.int().positive();
+const Timestamp = z.iso.datetime();
+
+export const ItemStatus = z
+  .enum(["in_stock", "reserved", "sold", "withdrawn"])
+  .meta({ id: "ItemStatus" });
+export const OrderStatus = z.enum(ORDER_STATUSES).meta({ id: "OrderStatus" });
+export const ShipmentStatus = z
+  .enum([
+    "label_created",
+    "in_transit",
+    "out_for_delivery",
+    "delivered",
+    "exception",
+  ])
+  .meta({ id: "ShipmentStatus" });
+
+export const NewItem = z
+  .strictObject({
+    isbn: z
+      .string()
+      .refine(
+        isIsbn13,
+        "not a valid ISBN-13: 13 digits, 978 or 979 prefix, correct check digit",
+      )
+      .nullable()
+      .default(null)
+      .meta({
+        description: "null for books printed before ISBNs (roughly pre-1970)",
+        example: "9780132119177",
+      }),
+    title: z.string().trim().min(1).max(500),
+    authors: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
+    condition: z
+      .int()
+      .min(1)
+      .max(4)
+      .meta({ description: "1 like new, 2 very good, 3 good, 4 acceptable" }),
+    shelf: z
+      .string()
+      .regex(/^[A-Z]-\d{2}-\d$/, "shelf is aisle-bay-level, e.g. B-07-3")
+      .meta({ example: "B-07-3" }),
+    price_cents: z
+      .int()
+      .min(0)
+      .max(10_000_000)
+      .meta({ description: "CZK in haléře (1/100)" }),
+  })
+  .meta({ id: "NewItem" });
+
+export const Item = z
+  .object({
+    id: Id,
+    isbn: z.string().nullable(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    condition: z.int(),
+    shelf: z.string(),
+    price_cents: z.int(),
+    status: ItemStatus,
+    created_at: Timestamp,
+    updated_at: Timestamp,
+  })
+  .meta({ id: "Item" });
+
+export const Address = z
+  .strictObject({
+    street: z.string().trim().min(1).max(200),
+    city: z.string().trim().min(1).max(100),
+    postal_code: z.string().trim().min(1).max(20),
+    country: z.string().regex(/^[A-Z]{2}$/, "ISO 3166 alpha-2 code, e.g. CZ"),
+  })
+  .meta({ id: "Address" });
+
+export const NewOrder = z
+  .strictObject({
+    customer_name: z.string().trim().min(1).max(200),
+    address: Address,
+    item_ids: z
+      .array(Id)
+      .min(1)
+      .max(50)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        "item_ids must not repeat",
+      ),
+  })
+  .meta({ id: "NewOrder" });
+
+export const Order = z
+  .object({
+    id: Id,
+    status: OrderStatus,
+    previous_status: OrderStatus.nullable().meta({
+      description: "set only in exception: where a requeue returns",
+    }),
+    customer_name: z.string(),
+    address: Address,
+    created_at: Timestamp,
+    updated_at: Timestamp,
+    next_statuses: z
+      .array(OrderStatus)
+      .meta({ description: "the transitions allowed from here" }),
+  })
+  .meta({ id: "Order" });
+
+export const Shipment = z
+  .object({
+    id: Id,
+    carrier: z.string(),
+    tracking_no: z.string(),
+    status: ShipmentStatus,
+    last_event_at: Timestamp.nullable(),
+  })
+  .meta({ id: "Shipment" });
+
+export const OrderDetail = Order.extend({
+  items: z.array(Item),
+  shipment: Shipment.nullable(),
+}).meta({
+  id: "OrderDetail",
+});
+
+export const Transition = z
+  .strictObject({ to: OrderStatus })
+  .meta({ id: "Transition" });
+
+const pageQuery = {
+  after: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .meta({ description: "next_after from the previous page" }),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+};
+
+export const ItemQuery = z.object({
+  status: ItemStatus.optional(),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .meta({ description: "title or author contains, or exact ISBN" }),
+  ...pageQuery,
+});
+
+export const OrderQuery = z.object({
+  status: OrderStatus.optional(),
+  ...pageQuery,
+});
+
+export const IdempotencyKey = z.string().min(1).max(200);
+
+export const Problem = z
+  .object({
+    type: z.string(),
+    title: z.string(),
+    status: z.int(),
+    detail: z.string().optional(),
+    errors: z
+      .array(z.object({ path: z.string(), message: z.string() }))
+      .optional(),
+  })
+  .meta({ id: "Problem" });
+
+export const pageOf = <T extends z.ZodType>(schema: T) =>
+  z.object({ data: z.array(schema), next_after: Id.nullable() });
+
+export type Item = z.infer<typeof Item>;
+export type Order = z.infer<typeof Order>;
+export type OrderDetail = z.infer<typeof OrderDetail>;
+export type Shipment = z.infer<typeof Shipment>;
