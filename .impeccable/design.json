@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T13:58:34.861437+00:00",
+  "title": "Design System: DOCK/OPS",
+  "extensions": {
+    "colorMeta": {
+      "sign": {
+        "role": "primary",
+        "displayName": "Sign Yellow",
+        "canonical": "#ffcc00",
+        "tonalRamp": [
+          "#3d3000",
+          "#5c4a00",
+          "#7a6200",
+          "#a38300",
+          "#cca300",
+          "#ffcc00",
+          "#ffe066",
+          "#fff3c2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Sign Black",
+        "canonical": "#0b0b0b",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#1a1a1a",
+          "#333333",
+          "#4d4d4d",
+          "#666666",
+          "#9a9a9a",
+          "#e6e6e6",
+          "#f5f5f5"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Work White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#1a1a1a",
+          "#333333",
+          "#4d4d4d",
+          "#666666",
+          "#9a9a9a",
+          "#e6e6e6",
+          "#ffffff"
+        ]
+      },
+      "frame": {
+        "role": "neutral",
+        "displayName": "Panel Frame",
+        "canonical": "#1a1a1a",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#1a1a1a",
+          "#333333",
+          "#4d4d4d",
+          "#666666",
+          "#9a9a9a",
+          "#e6e6e6",
+          "#f5f5f5"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Quiet Well",
+        "canonical": "#e6e6e6",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#1a1a1a",
+          "#333333",
+          "#4d4d4d",
+          "#666666",
+          "#9a9a9a",
+          "#e6e6e6",
+          "#f5f5f5"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Dim Sign",
+        "canonical": "#9a9a9a",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#1a1a1a",
+          "#333333",
+          "#4d4d4d",
+          "#666666",
+          "#9a9a9a",
+          "#e6e6e6",
+          "#f5f5f5"
+        ]
+      },
+      "alert": {
+        "role": "tertiary",
+        "displayName": "Exception Red",
+        "canonical": "#c4271a",
+        "tonalRamp": [
+          "#3d0c08",
+          "#5e130d",
+          "#821b12",
+          "#a42216",
+          "#c4271a",
+          "#d9554a",
+          "#ea9088",
+          "#f7d4d1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Monumental number on the sign band; 3.75rem below 768px."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Sign band message, the page's only h1; 1.875rem below 768px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Work-area section headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sign band detail line; 1.125rem below 768px."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Table cells, tabs, running text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase tracked table column headers only."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Every identifier, command, check, version."
+      },
+      "key": {
+        "displayName": "Key",
+        "purpose": "Key-hint caps."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "hard-cut",
+        "value": "none",
+        "purpose": "All state changes are instant; no transitions or easing exist in the build."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Sign Band",
+      "kind": "custom",
+      "refersTo": "sign-band",
+      "description": "The one yellow element per screen, naming the next action.",
+      "html": "<section class=\"ds-sign\" aria-label=\"Next action\"><span class=\"ds-sign-inset\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"square\"><path d=\"M3 12h16M12 5l7 7-7 7\"/></svg></span><div><h1 class=\"ds-sign-msg\">Console is up</h1><p class=\"ds-sign-detail\">Intake comes online in the next build step.</p></div><p class=\"ds-sign-fig\"><span>1/12</span>build step</p></section>",
+      "css": ".ds-sign{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:40px;background:var(--color-sign,#ffcc00);color:var(--color-ink,#0b0b0b);padding:32px 40px;font-family:Hind,ui-sans-serif,system-ui,sans-serif}.ds-sign-inset{display:grid;place-items:center;width:112px;height:112px;background:var(--color-ink,#0b0b0b);color:#fff}.ds-sign-inset svg{width:64px;height:64px}.ds-sign-msg{margin:0;font-size:2.75rem;line-height:1.25;font-weight:700}.ds-sign-detail{margin:8px 0 0;font-size:1.25rem;font-weight:600}.ds-sign-fig{margin:0;text-align:right;font-weight:600;font-size:1.125rem;line-height:1}.ds-sign-fig span{display:block;font-size:6rem;font-weight:700;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Top Bar Tabs",
+      "kind": "nav",
+      "refersTo": "tab-current",
+      "description": "Black top bar; current tab underlined in sign yellow, pending tabs dim with key hints.",
+      "html": "<header class=\"ds-top\"><a class=\"ds-wordmark\" href=\"#\">DOCK/OPS</a><nav class=\"ds-tabs\"><a href=\"#\" class=\"ds-tab ds-tab-current\" aria-current=\"page\">Board</a><span class=\"ds-tab ds-tab-pending\" aria-disabled=\"true\">Intake <kbd class=\"ds-kbd\">I</kbd></span></nav></header>",
+      "css": ".ds-top{display:flex;align-items:stretch;gap:32px;height:52px;padding:0 24px;background:var(--color-ink,#0b0b0b);color:#fff;font-family:Hind,ui-sans-serif,system-ui,sans-serif}.ds-wordmark{display:flex;align-items:center;font-size:1.125rem;font-weight:700;letter-spacing:.025em;color:inherit;text-decoration:none}.ds-tabs{display:flex}.ds-tab{display:flex;align-items:center;gap:8px;padding:4px 16px 0;font-weight:600;color:inherit;text-decoration:none;border-bottom:4px solid transparent}.ds-tab-current{border-bottom-color:var(--color-sign,#ffcc00)}.ds-tab-pending{color:var(--color-muted,#9a9a9a)}.ds-tab:focus-visible,.ds-wordmark:focus-visible{outline:3px solid var(--color-sign,#ffcc00);outline-offset:2px}.ds-kbd{border:1px solid currentColor;padding:0 6px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.75rem;line-height:20px}"
+    },
+    {
+      "name": "Status Bar",
+      "kind": "custom",
+      "refersTo": "status-bar",
+      "description": "Pinned black bar: key hints, live service health in mono, version.",
+      "html": "<footer class=\"ds-status\"><span><kbd class=\"ds-kbd\">Tab</kbd> next</span><ul class=\"ds-health\"><li>web ok</li><li>tracker <span class=\"ds-offline\">offline</span></li></ul><span class=\"ds-mono\">dockops 0.1.0</span></footer>",
+      "css": ".ds-status{display:flex;align-items:center;gap:24px;height:32px;padding:0 24px;background:var(--color-ink,#0b0b0b);color:var(--color-muted,#9a9a9a);font-family:Hind,ui-sans-serif,system-ui,sans-serif;font-size:.875rem}.ds-health{display:flex;gap:16px;margin:0 0 0 auto;padding:0;list-style:none;font-family:'JetBrains Mono',ui-monospace,monospace}.ds-mono{font-family:'JetBrains Mono',ui-monospace,monospace}.ds-offline{background:var(--color-alert,#c4271a);color:#fff;font-weight:700;padding:0 6px}.ds-kbd{border:1px solid currentColor;padding:0 6px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.75rem;line-height:20px}"
+    },
+    {
+      "name": "Key Hint",
+      "kind": "chip",
+      "refersTo": "key-hint",
+      "description": "Square mono key cap outlined in the surrounding text colour.",
+      "html": "<span class=\"ds-kbd-demo\"><kbd class=\"ds-kbd\">Shift</kbd> <kbd class=\"ds-kbd\">Tab</kbd> back</span>",
+      "css": ".ds-kbd-demo{font-family:Hind,ui-sans-serif,system-ui,sans-serif;font-size:.875rem;color:var(--color-ink,#0b0b0b)}.ds-kbd{border:1px solid currentColor;padding:0 6px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.75rem;line-height:20px}"
+    },
+    {
+      "name": "Services Table",
+      "kind": "card",
+      "refersTo": "table-header",
+      "description": "Ruled table: tracked uppercase headers over a 2px black rule, hairline rows, codes in mono, red bold for failures.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Service</th><th>Health check</th><th>Status</th></tr></thead><tbody><tr><td class=\"ds-strong\">Web</td><td class=\"ds-mono\">web /healthz</td><td>Online</td></tr><tr><td class=\"ds-strong\">Tracker</td><td class=\"ds-mono\">tracker /healthz</td><td><span class=\"ds-fail\">Offline</span></td></tr></tbody></table>",
+      "css": ".ds-table{width:100%;max-width:56rem;border-collapse:collapse;text-align:left;font-family:Hind,ui-sans-serif,system-ui,sans-serif;color:var(--color-ink,#0b0b0b)}.ds-table thead tr{border-bottom:2px solid var(--color-ink,#0b0b0b)}.ds-table th{padding:8px 16px 8px 0;font-size:.875rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase}.ds-table tbody tr{border-bottom:1px solid var(--color-well,#e6e6e6)}.ds-table td{padding:12px 16px 12px 0}.ds-strong{font-weight:600}.ds-mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.875rem}.ds-fail{color:var(--color-alert,#c4271a);font-weight:700}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Terminal Junction",
+    "overview": "Every screen is a junction in an airport terminal. One yellow sign band across the full width names where to go next; the work sits beneath it on white, and black chrome frames the top and bottom like the housings of overhead signage. The operator reads the sign, acts by key or touch, and the sign re-signs itself (the Board refreshes from the server every 10 seconds and the band swaps content outright).\n\nThe system is flat, square and high-contrast. Hierarchy comes from scale and from the yellow/black/white triad, never from shadow, tint or rounding. Type is one humanist sans (Hind) in sentence case on a short, steep ladder: monumental figures and a 44px message on the sign, ordinary sizes for the work. Anything an operator might type, scan or compare (service checks, commands, versions, and later ISBNs, shelf codes, order IDs) is set in JetBrains Mono. Confirmed rejections from the direction: the grey admin dashboard (sidebar, KPI tiles, pill soup) and the retro-terminal costume.\n\nState changes are hard cuts. Nothing in the shipped shell transitions, fades or eases.",
+    "keyCharacteristics": [
+      "One sign-yellow band per screen, naming the single next action.",
+      "Sign-black chrome: 52px top bar with tabs and key hints, 32px pinned status bar with key hints and live service health.",
+      "White work ground; hairline rules, no boxes or cards.",
+      "Authored stroke pictograms, white on a black square inset.",
+      "Codes in tabular mono; numbers monumental.",
+      "Square everything; no shadows; no motion."
+    ],
+    "rules": [
+      {
+        "name": "The One Sign Rule",
+        "body": "Each screen shows at most one sign band, and yellow appears nowhere else except the current-tab marker, the focus ring on black, and act-now flags. If two things are yellow, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Is Not Yellow Rule",
+        "body": "Red marks what is broken; yellow marks what to do next. An outage that needs action gets the yellow band for the action and red only on the status itself.",
+        "section": "colors"
+      },
+      {
+        "name": "The Code Is Mono Rule",
+        "body": "Every identifier, command, check, version or scan value is set in JetBrains Mono, including inline inside a Hind sentence. Prose and labels never are.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Messages, headings, tabs and labels are sentence case. The single exception in the build is table column headers (uppercase, tracked), which act as column signage.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Sign Rule",
+        "body": "Signs are printed plates. Nothing lifts, glows or casts a shadow, at rest or in any state.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** give every screen exactly one sign band that states the single next action, with a pictogram inset and a figure.",
+      "**Do** mark the current tab with the 4px Sign Yellow underline and nothing else.",
+      "**Do** set every code, command, check, ID and version in JetBrains Mono with tabular figures.",
+      "**Do** put Exception Red behind white bold text on black chrome, or as bold red text on white.",
+      "**Do** keep Dim Sign (#9a9a9a) on black only.",
+      "**Do** draw new pictograms as SVG on the 24-unit grid, 2.5 stroke, square caps, white on the black inset.",
+      "**Do** change state by hard cut.",
+      "**Do** show key hints next to every keyboard-reachable target on desktop."
+    ],
+    "donts": [
+      "**Don't** use Sign Yellow for decoration, headings, hover states, badges or a second band.",
+      "**Don't** put Exception Red on yellow.",
+      "**Don't** round corners, add shadows, or animate, fade or ease any state change.",
+      "**Don't** add a sidebar, KPI tiles or pill-shaped status chips.",
+      "**Don't** use icon fonts, emoji or text glyphs as icons.",
+      "**Don't** set prose or labels in mono, or codes in Hind."
+    ]
+  }
+}
