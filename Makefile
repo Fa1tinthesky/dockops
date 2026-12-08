@@ -2,18 +2,21 @@
 COMPOSE := docker compose -f infra/docker-compose.yml $(if $(wildcard .env),--env-file .env)
 TRACKER := services/tracker
 
-.PHONY: help dev test lint fmt up down k8s-up
+.PHONY: help dev test test-db lint fmt up down migrate seed db-reset k8s-up
 
 help: ## List targets
-	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-9s %s\n", $$1, $$2}'
 
-dev: ## Postgres in Docker; web and tracker on the host with hot reload
-	$(COMPOSE) up -d postgres
+dev: ## Postgres in Docker (migrated); web and tracker on the host with hot reload
+	$(COMPOSE) run --rm migrate
 	trap 'kill 0' INT TERM EXIT; pnpm --filter web dev & (cd $(TRACKER) && go run ./cmd/tracker) & wait
 
 test: ## Unit tests: Vitest and go test with the race detector
 	pnpm --filter web test
 	cd $(TRACKER) && go test -race ./...
+
+test-db: ## SQL tests on a throwaway database: migrate twice, seed, supabase/tests
+	$(COMPOSE) run --rm migrate sh infra/db/test.sh
 
 lint: ## Prettier check, ESLint, TypeScript, gofmt, go vet
 	pnpm format:check
@@ -32,6 +35,19 @@ up: ## Build images and start the whole stack
 
 down: ## Stop the stack (data volume kept; add -v by hand to wipe it)
 	$(COMPOSE) down
+
+migrate: ## Apply pending SQL migrations from supabase/migrations
+	$(COMPOSE) run --rm migrate
+
+seed: ## Load demo data into an empty, migrated database
+	$(COMPOSE) run --rm migrate sh -c 'psql -d "$$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction -f supabase/seed.sql'
+
+db-reset: ## Delete all local data, then migrate and seed (asks first)
+	@printf 'This deletes all local DOCK/OPS data. Type yes to continue: '; read answer; [ "$$answer" = yes ]
+	$(COMPOSE) down -v
+	$(COMPOSE) run --rm migrate
+	$(MAKE) seed
+	$(COMPOSE) up -d --build
 
 k8s-up: ## Create a kind cluster and deploy (arrives in step 9)
 	@echo "k8s-up is not implemented yet: it arrives in step 9"; exit 1
