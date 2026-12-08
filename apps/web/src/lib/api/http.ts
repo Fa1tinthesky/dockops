@@ -1,5 +1,6 @@
 import { DatabaseError } from "pg";
 import { z } from "zod";
+import { allowedOrigins } from "./origins";
 
 /** Thrown anywhere under a route handler; route() turns it into a problem+json response. */
 export class ApiError extends Error {
@@ -44,11 +45,6 @@ export function route<C>(handler: (req: Request, ctx: C) => Promise<Response>) {
     }
   };
 }
-
-const allowedOrigins = () =>
-  (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000")
-    .split(",")
-    .map((o) => o.trim());
 
 /**
  * Reads and validates a JSON body. Every write endpoint needs its body, so every write passes these checks.
