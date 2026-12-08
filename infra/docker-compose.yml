@@ -1,0 +1,58 @@
+# Local stack. Host ports bind to 127.0.0.1 only, so nothing is exposed to the network.
+# Images are pinned by digest (a tag can be re-pointed, a digest cannot); Dependabot bumps both.
+name: dockops
+
+services:
+  postgres:
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 # Supabase runs Postgres 17, so migrations behave the same with the Supabase CLI
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dockops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dockops}
+      POSTGRES_DB: ${POSTGRES_DB:-dockops}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    environment:
+      TRACKER_URL: http://tracker:8080
+    ports: ["127.0.0.1:3000:3000"]
+
+  tracker:
+    build: ../services/tracker
+    ports: ["127.0.0.1:8080:8080"]
+
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    volumes: ["./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+
+  loki:
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e # stock single-binary config with filesystem storage is enough locally
+
+  alloy:
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # The Docker socket is root-equivalent on the host, :ro or not. Local dev only;
+      # in k8s Alloy runs as a DaemonSet reading pod log files instead.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+
+  grafana:
+    image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin}
+    volumes: ["./grafana/provisioning:/etc/grafana/provisioning:ro"]
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: [prometheus, loki]
+
+volumes:
+  pgdata:
