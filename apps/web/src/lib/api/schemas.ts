@@ -173,6 +173,21 @@ export const Problem = z
   })
   .meta({ id: "Problem" });
 
+export const BookInfo = z
+  .object({
+    isbn: z.string(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    publish_date: z.string().nullable().meta({
+      description: "as Open Library gives it, e.g. 1999 or Oct 20, 1999",
+    }),
+    cover_url: z.url().nullable(),
+  })
+  .meta({ id: "BookInfo" });
+
+// Withdrawing takes no options; the empty body still goes through readJson, so the CSRF checks apply.
+export const Withdraw = z.strictObject({}).meta({ id: "Withdraw" });
+
 export const pageOf = <T extends z.ZodType>(schema: T) =>
   z.object({ data: z.array(schema), next_after: Id.nullable() });
 
@@ -180,3 +195,4 @@ export type Item = z.infer<typeof Item>;
 export type Order = z.infer<typeof Order>;
 export type OrderDetail = z.infer<typeof OrderDetail>;
 export type Shipment = z.infer<typeof Shipment>;
+export type BookInfo = z.infer<typeof BookInfo>;

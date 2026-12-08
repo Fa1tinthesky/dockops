@@ -6,8 +6,10 @@ describe("GET /api/v1/openapi.json", () => {
     const doc = await GET().json();
     expect(doc.openapi).toBe("3.1.0");
     expect(Object.keys(doc.paths).sort()).toEqual([
+      "/api/v1/isbn/{isbn}",
       "/api/v1/items",
       "/api/v1/items/{id}",
+      "/api/v1/items/{id}/withdraw",
       "/api/v1/orders",
       "/api/v1/orders/{id}",
       "/api/v1/orders/{id}/transitions",

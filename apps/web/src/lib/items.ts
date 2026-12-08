@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { ApiError } from "@/lib/api/http";
 import { db, page, type Queryable } from "@/lib/db";
 import type { Item, ItemQuery, NewItem } from "@/lib/api/schemas";
 
@@ -55,4 +56,26 @@ export async function createItem(
     ],
   );
   return rows[0];
+}
+
+/**
+ * Takes a copy out of stock (damaged, lost, or added by mistake at intake). The row stays, marked withdrawn,
+ * so nothing disappears without a trace. Only a copy that is in stock and in no order can be withdrawn.
+ */
+export async function withdrawItem(id: number): Promise<Item> {
+  const { rows } = await db().query<Item>(
+    `update items set status = 'withdrawn'
+     where id = $1 and status = 'in_stock' and not exists (select 1 from order_items where item_id = $1)
+     returning ${ITEM_COLUMNS}`,
+    [id],
+  );
+  if (rows[0]) return rows[0];
+  const item = await getItem(id);
+  if (!item) throw new ApiError(404, "Item not found");
+  throw new ApiError(409, "Item cannot be withdrawn", {
+    detail:
+      item.status === "in_stock"
+        ? `item ${id} belongs to an order`
+        : `item ${id} is ${item.status}`,
+  });
 }
