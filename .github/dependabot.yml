@@ -1,0 +1,31 @@
+# Weekly update PRs for everything pinned in this repo.
+# cooldown mirrors pnpm's minimumReleaseAge: no PR for a release younger than 3 days.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /services/tracker
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+
+  - package-ecosystem: docker
+    directories: [/apps/web, /services/tracker]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
+
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule: { interval: weekly }
+    cooldown: { default-days: 3 }
