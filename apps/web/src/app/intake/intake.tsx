@@ -3,51 +3,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Kbd } from "@/components/kbd";
 import { SignBand } from "@/components/sign-band";
-import type { BookInfo, Item } from "@/lib/api/schemas";
+import type { BookInfo } from "@/lib/api/schemas";
 import {
+  type Copy,
   formatCzk,
   GRADES,
   gradeLabel,
+  type Grade,
   isShelf,
   isTyping,
+  type Lookup,
+  newIdempotencyKey,
+  nextSign,
   normalizeShelf,
+  type Notice,
   parsePriceCzk,
-  type Grade,
+  parseSession,
+  type SignPart,
 } from "@/lib/intake";
 import { toIsbn13 } from "@/lib/isbn";
 import { Camera } from "./camera";
 import { CopyCard } from "./copy-card";
 
-type Lookup =
-  | { state: "idle" }
-  | { state: "invalid"; input: string }
-  | { state: "loading"; isbn: string }
-  | { state: "found"; isbn: string; book: BookInfo }
-  | { state: "unknown"; isbn: string } // Open Library does not know it
-  | { state: "offline"; isbn: string } // Open Library did not answer
-  | { state: "manual" }; // a book printed before ISBNs
-
-type Copy = Pick<
-  Item,
-  "id" | "isbn" | "title" | "condition" | "shelf" | "price_cents"
-> & { withdrawn?: boolean };
-
-type Notice =
-  | { kind: "saved"; copy: Copy }
-  | { kind: "withdrawn"; copy: Copy }
-  | { kind: "error"; message: string }
-  | null;
-
 const SESSION_KEY = "dockops.intake.session"; // this tab's copies; survives a reload, not a new tab
 const SHELF_KEY = "dockops.intake.shelf"; // a batch usually goes to one shelf, so remember the last one
-
-function readSession(): Copy[] {
-  try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "[]");
-  } catch {
-    return []; // corrupted: start this session fresh
-  }
-}
 
 const field =
   "h-11 w-full border-2 border-ink bg-white px-3 text-lg aria-[invalid=true]:border-alert";
@@ -58,6 +37,10 @@ const Mono = ({ children }: { children: React.ReactNode }) => (
     {children}
   </span>
 );
+const signText = (parts: SignPart[]) =>
+  parts.map((p, i) =>
+    typeof p === "string" ? p : <Mono key={i}>{p.code}</Mono>,
+  );
 
 export function Intake() {
   const [isbnInput, setIsbnInput] = useState("");
@@ -69,7 +52,9 @@ export function Intake() {
     () => localStorage.getItem(SHELF_KEY) ?? "",
   );
   const [price, setPrice] = useState("");
-  const [session, setSession] = useState<Copy[]>(readSession);
+  const [session, setSession] = useState<Copy[]>(() =>
+    parseSession(sessionStorage.getItem(SESSION_KEY)),
+  );
   const [notice, setNotice] = useState<Notice>(null);
   const [camera, setCamera] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
@@ -82,8 +67,10 @@ export function Intake() {
   const shelfRef = useRef<HTMLInputElement>(null);
   const priceRef = useRef<HTMLInputElement>(null);
   const lookupSeq = useRef(0); // a slower, older lookup must not overwrite a newer scan
+  // One key per copy being entered: a retried save after a lost reply returns the first copy, not a second one.
+  const saveKey = useRef(newIdempotencyKey());
 
-  // Rendered in the browser only (see page.tsx), so state can start from browser storage directly.
+  // Rendered in the browser only (see intake-client.tsx), so state can start from browser storage directly.
   useEffect(() => {
     isbnRef.current?.focus();
   }, []);
@@ -94,9 +81,12 @@ export function Intake() {
   const priceCents = parsePriceCzk(price);
   const shelfCode = normalizeShelf(shelf);
   const book = lookup.state === "found" ? lookup.book : null;
-  const isbn = "isbn" in lookup ? lookup.isbn : null;
+  const manual = lookup.state === "manual";
+  // The field is the truth for what gets saved; a lookup only fills in the rest.
+  const itemIsbn = manual ? null : toIsbn13(isbnInput);
   const lastCopy = session.find((c) => !c.withdrawn) ?? null;
   const added = session.filter((c) => !c.withdrawn).length;
+  const form = JSON.stringify([isbnInput, title, authors, grade, shelf, price]);
 
   const focusAfterGrade = useCallback(() => {
     (isShelf(normalizeShelf(shelfRef.current?.value ?? ""))
@@ -107,6 +97,7 @@ export function Intake() {
 
   const clear = useCallback(() => {
     lookupSeq.current++;
+    saveKey.current = newIdempotencyKey();
     setIsbnInput("");
     setLookup({ state: "idle" });
     setTitle("");
@@ -128,6 +119,7 @@ export function Intake() {
       return;
     }
     const seq = ++lookupSeq.current;
+    saveKey.current = newIdempotencyKey(); // a different book is a different copy
     setIsbnInput(normalized);
     setGrade(null);
     setTitle("");
@@ -135,22 +127,24 @@ export function Intake() {
     setLookup({ state: "loading", isbn: normalized });
     // Grading needs the book in hand, not the lookup: start it now and let Open Library answer meanwhile.
     gradeRefs.current[0]?.focus();
-    let res: Response | null = null;
+    let found: BookInfo | null = null;
+    let status = 0;
     try {
-      res = await fetch(`/api/v1/isbn/${normalized}`);
+      const res = await fetch(`/api/v1/isbn/${normalized}`);
+      status = res.status;
+      if (res.ok) found = await res.json(); // inside the try: an unreadable answer counts as no answer
     } catch {
-      // network down: same as Open Library being down, type it in
+      // network down or a broken reply: same as Open Library being down, type it in
     }
     if (seq !== lookupSeq.current) return;
-    if (res?.ok) {
-      const found: BookInfo = await res.json();
+    if (found) {
       setLookup({ state: "found", isbn: normalized, book: found });
       setTitle(found.title);
       setAuthors(found.authors.join(", "));
       return;
     }
     setLookup({
-      state: res?.status === 404 ? "unknown" : "offline",
+      state: status === 404 ? "unknown" : "offline",
       isbn: normalized,
     });
     // Ask for the title only if the operator has not moved on past grading; never pull focus out of a field.
@@ -178,7 +172,13 @@ export function Intake() {
 
   async function save() {
     setAttempted(true);
-    if (saving) return; // a double Enter must not create two copies
+    if (saving) return; // a double Enter must not send twice; the Idempotency-Key covers what gets past this
+    if (!manual && isbnInput.trim() && !itemIsbn) {
+      // Never save a mistyped ISBN as "no ISBN".
+      setLookup({ state: "invalid", input: isbnInput });
+      isbnRef.current?.focus();
+      return;
+    }
     const missing = !title.trim()
       ? titleRef
       : !grade
@@ -192,14 +192,14 @@ export function Intake() {
       missing.current?.focus();
       return;
     }
-    // Typed but never looked up (Enter went straight to save): use the ISBN if it is one.
-    const itemIsbn =
-      lookup.state === "manual" ? null : (isbn ?? toIsbn13(isbnInput));
     setSaving(true);
     try {
       const res = await fetch("/api/v1/items", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": saveKey.current,
+        },
         body: JSON.stringify({
           isbn: itemIsbn,
           title: title.trim(),
@@ -213,7 +213,7 @@ export function Intake() {
         }),
       });
       const body = await res.json().catch(() => null);
-      if (res.status !== 201) {
+      if (!res.ok || !body) {
         const detail = body?.errors
           ?.map(
             (e: { path: string; message: string }) => `${e.path}: ${e.message}`,
@@ -221,6 +221,7 @@ export function Intake() {
           .join("; ");
         setNotice({
           kind: "error",
+          form,
           message:
             detail ||
             body?.detail ||
@@ -229,6 +230,7 @@ export function Intake() {
         });
         return;
       }
+      // 201 created, or 200 when this was a retry of a save that already went through.
       const copy: Copy = {
         id: body.id,
         isbn: body.isbn,
@@ -237,7 +239,7 @@ export function Intake() {
         shelf: body.shelf,
         price_cents: body.price_cents,
       };
-      setSession((s) => [copy, ...s]);
+      setSession((s) => (s.some((c) => c.id === copy.id) ? s : [copy, ...s]));
       localStorage.setItem(SHELF_KEY, copy.shelf);
       setShelf(copy.shelf);
       clear();
@@ -245,51 +247,59 @@ export function Intake() {
     } catch {
       setNotice({
         kind: "error",
+        form,
         message:
-          "The console could not reach the server. Nothing was saved; try again.",
+          "No answer from the server, so it may or may not have saved. Press Enter to try again: it will not be saved twice.",
       });
     } finally {
       setSaving(false);
     }
   }
 
-  const withdrawLast = useCallback(async () => {
-    setConfirmWithdraw(false);
-    if (!lastCopy) return;
-    try {
-      const res = await fetch(`/api/v1/items/${lastCopy.id}/withdraw`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
+  // Screen keys. Text fields keep their letters, digits and undo; Esc works everywhere.
+  useEffect(() => {
+    async function withdrawLast() {
+      setConfirmWithdraw(false);
+      if (!lastCopy) return;
+      try {
+        const res = await fetch(`/api/v1/items/${lastCopy.id}/withdraw`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          setNotice({
+            kind: "error",
+            form,
+            message:
+              body?.detail ??
+              body?.title ??
+              `The server answered ${res.status}.`,
+          });
+          return;
+        }
+        setSession((s) =>
+          s.map((c) => (c.id === lastCopy.id ? { ...c, withdrawn: true } : c)),
+        );
+        setNotice({ kind: "withdrawn", copy: lastCopy });
+      } catch {
         setNotice({
           kind: "error",
+          form,
           message:
-            body?.detail ?? body?.title ?? `The server answered ${res.status}.`,
+            "The console could not reach the server. The copy was not withdrawn.",
         });
-        return;
       }
-      setSession((s) =>
-        s.map((c) => (c.id === lastCopy.id ? { ...c, withdrawn: true } : c)),
-      );
-      setNotice({ kind: "withdrawn", copy: lastCopy });
-    } catch {
-      setNotice({
-        kind: "error",
-        message:
-          "The console could not reach the server. The copy was not withdrawn.",
-      });
     }
-  }, [lastCopy]);
 
-  // Screen keys. Text fields keep their letters and digits; only Esc and Ctrl+Z work from inside them.
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const inIsbn = e.target === isbnRef.current;
       if (e.key === "Escape") {
+        // Esc backs out of the innermost thing only: the question, then the camera, then the copy.
         e.preventDefault();
         if (confirmWithdraw) setConfirmWithdraw(false);
+        else if (camera) setCamera(false);
         else clear();
         return;
       }
@@ -298,10 +308,9 @@ export function Intake() {
         !e.shiftKey &&
         e.key.toLowerCase() === "z"
       ) {
-        // A text field with content keeps its own undo.
-        if (isTyping(e.target) && (e.target as HTMLInputElement).value !== "")
-          return;
-        if (!lastCopy) return;
+        // Text fields keep their own undo; the empty ISBN field (where focus waits after a save) is the exception.
+        const emptyIsbn = inIsbn && isbnRef.current?.value === "";
+        if ((isTyping(e.target) && !emptyIsbn) || !lastCopy) return;
         e.preventDefault();
         if (confirmWithdraw) void withdrawLast();
         else setConfirmWithdraw(true);
@@ -310,7 +319,6 @@ export function Intake() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (confirmWithdraw) setConfirmWithdraw(false); // any other key keeps the copy
       // The ISBN field only ever holds digits, X and hyphens, so N and C are free there too.
-      const inIsbn = e.target === isbnRef.current;
       if (isTyping(e.target) && !inIsbn) return;
       const key = e.key.toLowerCase();
       if (key === "n") {
@@ -328,156 +336,25 @@ export function Intake() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [
+    camera,
     clear,
     confirmWithdraw,
     focusAfterGrade,
+    form,
     lastCopy,
     startManual,
-    withdrawLast,
   ]);
 
-  const sign = nextStep();
-
-  function nextStep(): {
-    icon: "arrow" | "alert";
-    message: string;
-    detail: React.ReactNode;
-  } {
-    if (confirmWithdraw && lastCopy) {
-      return {
-        icon: "alert",
-        message: `Withdraw copy ${lastCopy.id}?`,
-        detail: (
-          <>
-            {lastCopy.title}. Press <Mono>Ctrl Z</Mono> again to withdraw it,{" "}
-            <Mono>Esc</Mono> to keep it.
-          </>
-        ),
-      };
-    }
-    if (notice?.kind === "error")
-      return { icon: "alert", message: "Not saved", detail: notice.message };
-    if (lookup.state === "loading") {
-      return {
-        icon: "arrow",
-        message: grade ? "Looking it up" : "Grade it: press 1 to 4",
-        detail: grade ? (
-          <>
-            Asking Open Library about <Mono>{lookup.isbn}</Mono>.
-          </>
-        ) : (
-          <>
-            Looking up <Mono>{lookup.isbn}</Mono> in Open Library meanwhile.
-          </>
-        ),
-      };
-    }
-    if (lookup.state === "invalid") {
-      return {
-        icon: "alert",
-        message: "That is not an ISBN",
-        detail: (
-          <>
-            Scan it again, or press <Mono>N</Mono> for a book without one.
-          </>
-        ),
-      };
-    }
-    if (lookup.state === "idle" && !title) {
-      if (notice?.kind === "saved") {
-        return {
-          icon: "arrow",
-          message: "Scan the next book",
-          detail: (
-            <>
-              Saved copy <Mono>{notice.copy.id}</Mono> to{" "}
-              <Mono>{notice.copy.shelf}</Mono>. <Mono>Ctrl Z</Mono> withdraws
-              it.
-            </>
-          ),
-        };
-      }
-      if (notice?.kind === "withdrawn") {
-        return {
-          icon: "arrow",
-          message: "Scan the next book",
-          detail: (
-            <>
-              Copy <Mono>{notice.copy.id}</Mono> withdrawn.
-            </>
-          ),
-        };
-      }
-      return {
-        icon: "arrow",
-        message: "Scan a book",
-        detail: (
-          <>
-            Or type the ISBN and press <Mono>Enter</Mono>. No ISBN? Press{" "}
-            <Mono>N</Mono>.
-          </>
-        ),
-      };
-    }
-    if (!title.trim()) {
-      const why =
-        lookup.state === "unknown"
-          ? "Open Library does not know this ISBN."
-          : lookup.state === "offline"
-            ? "Open Library is not answering right now."
-            : "A book without an ISBN.";
-      return {
-        icon: "arrow",
-        message: "Type the title and author",
-        detail: why,
-      };
-    }
-    if (!grade) {
-      return {
-        icon: "arrow",
-        message: "Grade it: press 1 to 4",
-        detail: book ? (
-          <>
-            Found in Open Library. Check the copy card: wrong book? Press{" "}
-            <Mono>Esc</Mono>.
-          </>
-        ) : (
-          "Then shelf and price."
-        ),
-      };
-    }
-    if (!isShelf(shelfCode))
-      return {
-        icon: "arrow",
-        message: "Shelf, then price",
-        detail: (
-          <>
-            Shelf codes look like <Mono>B-07-3</Mono>.
-          </>
-        ),
-      };
-    if (priceCents === null) {
-      return {
-        icon: "arrow",
-        message: "Price, then Enter",
-        detail: (
-          <>
-            Shelving on <Mono>{shelfCode}</Mono>.
-          </>
-        ),
-      };
-    }
-    return {
-      icon: "arrow",
-      message: "Press Enter to save",
-      detail: (
-        <>
-          {title} on <Mono>{shelfCode}</Mono> for{" "}
-          <Mono>{formatCzk(priceCents)}</Mono>.
-        </>
-      ),
-    };
-  }
+  const sign = nextSign({
+    confirming: confirmWithdraw ? lastCopy : null,
+    notice,
+    form,
+    lookup,
+    title,
+    grade,
+    shelf: shelfCode,
+    priceCents,
+  });
 
   const shelfError = attempted && !isShelf(shelfCode);
   const priceError = attempted && priceCents === null;
@@ -487,7 +364,7 @@ export function Intake() {
       <SignBand
         icon={sign.icon}
         message={sign.message}
-        detail={sign.detail}
+        detail={signText(sign.detail)}
         figure={String(added)}
         figureLabel="added this session"
       />
@@ -498,9 +375,7 @@ export function Intake() {
             <Camera onScan={onScan} onClose={() => setCamera(false)} />
           ) : (
             <CopyCard
-              isbn={
-                lookup.state === "manual" ? null : (isbn ?? toIsbn13(isbnInput))
-              }
+              isbn={itemIsbn}
               title={title.trim()}
               authors={authors.trim()}
               year={book?.publish_date?.match(/\d{4}/)?.[0] ?? null}
@@ -508,7 +383,7 @@ export function Intake() {
               grade={grade}
               shelf={shelfCode}
               priceCents={priceCents}
-              manual={lookup.state === "manual"}
+              manual={manual}
             />
           )}
         </div>
@@ -536,10 +411,19 @@ export function Intake() {
                   ref={isbnRef}
                   value={isbnInput}
                   onChange={(e) => {
-                    setIsbnInput(e.target.value);
+                    const value = e.target.value;
+                    setIsbnInput(value);
                     setNotice(null);
-                    if (lookup.state === "invalid")
+                    // Edited away from the looked-up ISBN: that lookup no longer describes this book.
+                    // Title and authors stay (it may be a typo fix); Enter looks the new number up.
+                    const looked = "isbn" in lookup ? lookup.isbn : null;
+                    if (
+                      lookup.state === "invalid" ||
+                      (looked && toIsbn13(value) !== looked)
+                    ) {
+                      lookupSeq.current++;
                       setLookup({ state: "idle" });
+                    }
                   }}
                   onKeyDown={(e) => {
                     // A scanner types the digits and presses Enter: look up, unless this ISBN is already loaded.
@@ -547,15 +431,15 @@ export function Intake() {
                       e.key === "Enter" &&
                       isbnInput.trim() &&
                       // not an ISBN (say so) or a different one (look it up); the loaded one falls through to Save
-                      (toIsbn13(isbnInput) === null ||
-                        toIsbn13(isbnInput) !== isbn)
+                      (itemIsbn === null ||
+                        itemIsbn !== ("isbn" in lookup ? lookup.isbn : null))
                     ) {
                       e.preventDefault();
                       void runLookup(isbnInput);
                     }
                   }}
                   // readOnly, not disabled: Esc must be able to focus it again
-                  readOnly={lookup.state === "manual"}
+                  readOnly={manual}
                   autoComplete="off"
                   spellCheck={false}
                   aria-invalid={lookup.state === "invalid"}
@@ -580,7 +464,7 @@ export function Intake() {
                 </button>
               </div>
               <p id="isbn-help" className="mt-1 text-sm">
-                {lookup.state === "manual" ? (
+                {manual ? (
                   <>
                     Book without an ISBN. <Mono>Esc</Mono> to scan instead.
                   </>
