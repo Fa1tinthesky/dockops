@@ -1,6 +1,6 @@
 type SignBandProps = {
   icon: "arrow" | "alert";
-  message: string;
+  message: React.ReactNode;
   detail: React.ReactNode;
   figure: string;
   figureLabel: string;

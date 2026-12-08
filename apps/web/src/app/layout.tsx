@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-dvh flex-col bg-white font-sans text-ink antialiased">
         <header
           data-surface="dark"
-          className="flex h-13 shrink-0 items-stretch gap-6 bg-ink px-4 text-white md:gap-8 md:px-6"
+          className="flex h-13 shrink-0 items-stretch gap-6 bg-ink px-4 text-white md:gap-8 md:px-6 print:hidden"
         >
           <Link
             href="/"
@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <main className="flex-1">{children}</main>
         <footer
           data-surface="dark"
-          className="sticky bottom-0 flex h-8 shrink-0 items-center gap-6 bg-ink px-4 text-sm whitespace-nowrap text-muted md:px-6"
+          className="sticky bottom-0 flex h-8 shrink-0 items-center gap-6 bg-ink px-4 text-sm whitespace-nowrap text-muted md:px-6 print:hidden"
         >
           <StatusHints />
           <ul

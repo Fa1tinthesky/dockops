@@ -6,10 +6,10 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Kbd } from "@/components/kbd";
 import { Mono, signText } from "@/components/mono";
 import { SignBand } from "@/components/sign-band";
-import { isTyping } from "@/lib/intake";
 import { type BoardSign, type Counts, statusLabel } from "@/lib/order-board";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/order-state";
 import type { BoardOrder } from "@/lib/orders";
+import { useScreenKeys } from "@/lib/use-screen-keys";
 
 type Row = Omit<BoardOrder, "updated_at"> & { waiting: string };
 type Notice = { id: number; title: string; detail: string };
@@ -127,64 +127,48 @@ export function OrdersBoard({
     currentStop.current?.scrollIntoView({ block: "nearest", inline: "center" });
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+  useScreenKeys((e) => {
+    // A pending "send to exception?" is answered only by X; any other key cancels it, and Enter does nothing else.
+    if (confirm !== null && e.key !== "x" && e.key !== "X") {
+      setConfirm(null);
+      if (e.key === "Enter" || e.key === "Escape") {
+        e.preventDefault();
+        return;
+      }
+    }
+    const stop = Number(e.key);
+    if (Number.isInteger(stop) && stop >= 1 && stop <= ORDER_STATUSES.length) {
+      e.preventDefault();
+      router.push(`/orders?status=${ORDER_STATUSES[stop - 1]}`);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const last = Math.max(queue.length - 1, 0);
+      const from = Math.min(selected, last);
+      setSelected(
+        e.key === "ArrowDown"
+          ? Math.min(from + 1, last)
+          : Math.max(from - 1, 0),
+      );
+      setConfirm(null);
+      setNotice(null);
+    } else if (e.key === "Enter" && current) {
+      // Enter on a focused link or action button already means that control; the row's own button does not.
       if (
-        e.ctrlKey ||
-        e.metaKey ||
-        e.altKey ||
-        e.defaultPrevented ||
-        isTyping(e.target)
+        e.target instanceof Element &&
+        e.target.closest("a, button:not([data-row])")
       )
         return;
-      // A pending "send to exception?" is answered only by X; any other key cancels it, and Enter does nothing else.
-      if (confirm !== null && e.key !== "x" && e.key !== "X") {
-        setConfirm(null);
-        if (e.key === "Enter" || e.key === "Escape") {
-          e.preventDefault();
-          return;
-        }
-      }
-      const stop = Number(e.key);
-      if (
-        Number.isInteger(stop) &&
-        stop >= 1 &&
-        stop <= ORDER_STATUSES.length
-      ) {
-        e.preventDefault();
-        router.push(`/orders?status=${ORDER_STATUSES[stop - 1]}`);
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const last = Math.max(queue.length - 1, 0);
-        const from = Math.min(selected, last);
-        setSelected(
-          e.key === "ArrowDown"
-            ? Math.min(from + 1, last)
-            : Math.max(from - 1, 0),
-        );
-        setConfirm(null);
-        setNotice(null);
-      } else if (e.key === "Enter" && current) {
-        // Enter on a focused link or action button already means that control; the row's own button does not.
-        if (
-          e.target instanceof Element &&
-          e.target.closest("a, button:not([data-row])")
-        )
-          return;
-        const to = forward(current);
-        if (!to) return;
-        e.preventDefault();
-        void move(current.id, to);
-      } else if ((e.key === "x" || e.key === "X") && current) {
-        e.preventDefault();
-        askException(current);
-      } else if (e.key === "Escape") {
-        setConfirm(null);
-        setNotice(null);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+      const to = forward(current);
+      if (!to) return;
+      e.preventDefault();
+      void move(current.id, to);
+    } else if ((e.key === "x" || e.key === "X") && current) {
+      e.preventDefault();
+      askException(current);
+    } else if (e.key === "Escape") {
+      setConfirm(null);
+      setNotice(null);
+    }
   });
 
   return (
