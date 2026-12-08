@@ -4,6 +4,9 @@ import { boardSign, waited } from "@/lib/order-board";
 import { listBoardOrders, orderCounts } from "@/lib/orders";
 import { OrdersBoard } from "./orders-board";
 
+// Live warehouse state: render on every request, never at build time.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Orders · DOCK/OPS" };
 
 // shortcut: the queue shows the 200 orders that have waited longest; page it if a status ever holds more.
