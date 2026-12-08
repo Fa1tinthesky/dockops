@@ -492,7 +492,7 @@ export function Intake() {
         figureLabel="added this session"
       />
 
-      <div className="grid items-start gap-8 px-6 py-8 md:px-10 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-12">
+      <div className="grid items-start gap-6 px-6 py-10 md:px-10 lg:grid-cols-[minmax(0,38rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-10">
         <div className="lg:col-start-2 lg:row-start-1">
           {camera ? (
             <Camera onScan={onScan} onClose={() => setCamera(false)} />
@@ -772,8 +772,8 @@ function SessionList({ copies }: { copies: Copy[] }) {
             <tbody>
               {copies.map((c) => (
                 <tr key={c.id} className="border-b border-well">
-                  <td className="py-2 pr-4 font-mono tabular-nums">{c.id}</td>
-                  <td className="py-2 pr-4">
+                  <td className="py-3 pr-4 font-mono tabular-nums">{c.id}</td>
+                  <td className="py-3 pr-4">
                     <span className={c.withdrawn ? "line-through" : ""}>
                       {c.title}
                     </span>
@@ -781,14 +781,14 @@ function SessionList({ copies }: { copies: Copy[] }) {
                       <span className="ml-2 font-bold">withdrawn</span>
                     )}
                   </td>
-                  <td className="py-2 pr-4 whitespace-nowrap">
+                  <td className="py-3 pr-4 whitespace-nowrap">
                     <span className="font-mono">{c.condition}</span>{" "}
                     {gradeLabel(c.condition)}
                   </td>
-                  <td className="py-2 pr-4 font-mono tabular-nums">
+                  <td className="py-3 pr-4 font-mono tabular-nums">
                     {c.shelf}
                   </td>
-                  <td className="py-2 text-right font-mono whitespace-nowrap tabular-nums">
+                  <td className="py-3 text-right font-mono whitespace-nowrap tabular-nums">
                     {formatCzk(c.price_cents)}
                   </td>
                 </tr>
