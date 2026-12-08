@@ -154,6 +154,19 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
     padding: "16px 24px"
+  route-stop:
+    backgroundColor: "{colors.ground}"
+    size: 20px
+  route-stop-current:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
+    typography: "{typography.code}"
+  row-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
+  row-detail:
+    backgroundColor: "{colors.well}"
+    padding: "12px 16px 16px"
 ---
 
 # Design System: DOCK/OPS
@@ -273,6 +286,8 @@ The one yellow element per screen, an `aria-live` region labelled "Next action".
 - **Colour:** Sign Yellow ground, Sign Black text; the inset is Sign Black with white strokes.
 - **Behaviour:** content swaps by hard cut on refresh or at each step of a task. No entrance, no transition.
 - **Confirmations:** a destructive key action is confirmed in the band, not a dialog: the first press turns the band to the alert pictogram with the question ("Withdraw copy 193?") and the keys that answer it; the second press acts, Esc or any other key cancels.
+- **Refusals:** when the server refuses a step, the band turns to the alert pictogram with the server's title as the message and its reason as the detail ("No shipping label", "Print a label for order 10025 before shipping it.").
+- **Code figures:** when the figure is a code (an order ID, a shelf), it is set in mono one step smaller (`figureMono`).
 
 ### Navigation (top bar tabs)
 
@@ -297,6 +312,11 @@ Mono 12px cap with a 1px currentColor outline and 6px horizontal padding, square
 - **Rows:** 1px Quiet Well bottom rule, 12px vertical padding; first column 600 weight, code columns in mono 14px.
 - **Status cell:** plain text when healthy; bold Exception Red when not.
 - **Withdrawn row:** the title struck through, followed by "withdrawn" in bold ink. Not red: a withdrawal is a decision, not a fault.
+- **Queue table (Orders, and the screens built on its frame):** a work queue, oldest first. The arrow keys select a row; the selected row is solid Sign Black with white text (`data-surface="dark"`, so its focus ring is yellow), and focus follows it. Under it a detail row opens on Quiet Well, closed by a 2px Sign Black rule, holding the row's contents and its actions: the primary step with its Enter hint and a secondary with its key. A step the screen knows is blocked shows a plain sentence saying why, in place of the primary button. A row the page has just moved is hidden at once, so the next Enter acts on the next row.
+
+### Route strip (signature, Orders)
+
+The state machine drawn once, as the Orders filter. A 4px Sign Black rule joins square stops (20px, 4px Sign Black border, white) from Received to Delivered; Exception sits off the end of the line with its border, count and label in Exception Red. Each stop shows its count in mono at 1.75rem over its label and key hint (`1` to `8`). The current stop is filled Sign Black with its count inverted. Below `md` the strip scrolls sideways under the same right-edge fade as the tabs and opens scrolled to the current stop.
 
 ### Focus
 
