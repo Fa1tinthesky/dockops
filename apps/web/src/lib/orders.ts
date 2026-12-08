@@ -4,14 +4,17 @@ import { ApiError } from "@/lib/api/http";
 import type {
   Item,
   NewOrder,
+  NewShipment,
   Order,
   OrderDetail,
   OrderQuery,
+  PickLine,
   Shipment,
 } from "@/lib/api/schemas";
 import { db, page, tx, type Queryable } from "@/lib/db";
 import { ITEM_COLUMNS } from "@/lib/items";
 import { canTransition, nextStates, type OrderStatus } from "@/lib/order-state";
+import { trackingNumber } from "@/lib/shipping";
 
 const ORDER_COLUMNS =
   "id, status, previous_status, customer_name, address, created_at, updated_at";
@@ -143,10 +146,19 @@ export async function transitionOrder(
         allowed: nextStates(state),
       });
     }
+    if (to === "shipped") {
+      const label = await c.query(
+        "select 1 from shipments where order_id = $1",
+        [id],
+      );
+      if (!label.rows[0])
+        throw new ApiError(409, "No shipping label", {
+          detail: `print a label for order ${id} before shipping it`,
+        });
+    }
     await c.query("update orders set status = $2 where id = $1", [id, to]); // the trigger checks again
 
     // Forward steps only: a requeue returns to a state whose stock change already happened.
-    // shortcut: shipping does not require a shipment yet; labels (step 5) create one and add that check.
     if (state.status !== "exception") {
       if (to === "reserved") await moveStock(c, id, "in_stock", "reserved");
       if (to === "shipped") await moveStock(c, id, "reserved", "sold");
@@ -175,4 +187,50 @@ async function moveStock(
       detail: `some items of order ${orderId} are no longer ${from}`,
     });
   }
+}
+
+/**
+ * Buys the label for a packed order: one shipment per order, with a tracking number in the carrier's format.
+ * Asking again returns the existing shipment (created = false), so a double Enter never buys two labels.
+ */
+export async function createShipment(
+  orderId: number,
+  { carrier }: z.output<typeof NewShipment>,
+) {
+  return tx(async (c) => {
+    const { rows } = await c.query<{ status: OrderStatus }>(
+      "select status from orders where id = $1 for update",
+      [orderId],
+    );
+    if (!rows[0]) throw new ApiError(404, "Order not found");
+    const existing = await c.query(
+      "select 1 from shipments where order_id = $1",
+      [orderId],
+    );
+    if (!existing.rows[0]) {
+      if (rows[0].status !== "packed")
+        throw new ApiError(409, "Order not packed", {
+          detail: `order ${orderId} is ${rows[0].status}; labels are printed for packed orders`,
+        });
+      await c.query(
+        "insert into shipments (order_id, carrier, tracking_no) values ($1, $2, $3)",
+        [orderId, carrier, trackingNumber(carrier)],
+      );
+    }
+    return { order: (await getOrder(orderId, c))!, created: !existing.rows[0] };
+  });
+}
+
+/** Every copy waiting to be picked (orders in reserved), in shelf order so one walk through the aisles collects them. */
+export async function listPickList(): Promise<PickLine[]> {
+  // Shelf codes are fixed-width (A-07-3), so text order is aisle, then bay, then level.
+  const { rows } = await db().query<PickLine>(
+    `select i.shelf, i.id as item_id, oi.order_id, i.isbn, i.title, i.authors, i.condition
+     from order_items oi
+     join orders o on o.id = oi.order_id
+     join items i on i.id = oi.item_id
+     where o.status = 'reserved'
+     order by i.shelf, i.id`,
+  );
+  return rows;
 }

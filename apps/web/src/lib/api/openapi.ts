@@ -12,10 +12,12 @@ import {
   ItemQuery,
   NewItem,
   NewOrder,
+  NewShipment,
   OrderDetail,
   OrderQuery,
   Order,
   pageOf,
+  PickLine,
   Problem,
   Transition,
   Withdraw,
@@ -171,9 +173,48 @@ export function openApiDocument() {
       ...writeErrors,
       404: problem("No such order"),
       409: problem(
-        "Illegal transition (allowed lists the legal ones) or stock changed",
+        "Illegal transition (allowed lists the legal ones), stock changed, or shipping without a label",
       ),
     },
+  });
+  r.registerPath({
+    method: "post",
+    path: "/api/v1/orders/{id}/shipment",
+    summary: "Buy the shipping label for a packed order",
+    description:
+      "Creates the order's one shipment with a tracking number in the carrier's format (simulated; no carrier API). " +
+      "Asking again returns the existing shipment with 200.",
+    request: { params: idParam, ...body(NewShipment) },
+    responses: {
+      201: json("The order with its new shipment", OrderDetail),
+      200: json("The order already had a shipment", OrderDetail),
+      ...writeErrors,
+      404: problem("No such order"),
+      409: problem("The order is not packed"),
+    },
+  });
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/orders/{id}/label.pdf",
+    summary: "The 4x6 inch shipping label as a PDF",
+    request: { params: idParam },
+    responses: {
+      200: {
+        description: "One 4x6 inch page with a Code 128 tracking barcode",
+        content: {
+          "application/pdf": { schema: z.string().meta({ format: "binary" }) },
+        },
+      },
+      404: problem("No such order, or no shipment yet"),
+    },
+  });
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/pick-list",
+    summary: "Copies to pick, in shelf order",
+    description:
+      "Every copy in a reserved order, sorted by shelf (aisle, bay, level) so one walk collects them all.",
+    responses: { 200: json("Pick lines in walking order", z.array(PickLine)) },
   });
 
   return new OpenApiGeneratorV31(r.definitions).generateDocument({

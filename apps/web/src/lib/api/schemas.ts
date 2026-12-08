@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { isIsbn13 } from "@/lib/isbn";
 import { ORDER_STATUSES } from "@/lib/order-state";
+import { CARRIERS } from "@/lib/shipping";
 
 const Id = z.int().positive();
 const Timestamp = z.iso.datetime();
@@ -132,6 +133,22 @@ export const Transition = z
   .strictObject({ to: OrderStatus })
   .meta({ id: "Transition" });
 
+export const NewShipment = z
+  .strictObject({ carrier: z.enum(CARRIERS) })
+  .meta({ id: "NewShipment" });
+
+export const PickLine = z
+  .object({
+    shelf: z.string(),
+    item_id: Id,
+    order_id: Id,
+    isbn: z.string().nullable(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    condition: z.int(),
+  })
+  .meta({ id: "PickLine" });
+
 const pageQuery = {
   after: z.coerce
     .number()
@@ -196,3 +213,4 @@ export type Order = z.infer<typeof Order>;
 export type OrderDetail = z.infer<typeof OrderDetail>;
 export type Shipment = z.infer<typeof Shipment>;
 export type BookInfo = z.infer<typeof BookInfo>;
+export type PickLine = z.infer<typeof PickLine>;

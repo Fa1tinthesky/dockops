@@ -41,6 +41,7 @@ services:
       migrate: { condition: service_completed_successfully }
     environment:
       TRACKER_URL: http://tracker:8080
+      SHIP_FROM: ${SHIP_FROM:-}
       DATABASE_URL: postgres://${POSTGRES_USER:-dockops}:${POSTGRES_PASSWORD:-dockops}@postgres:5432/${POSTGRES_DB:-dockops}
     ports: ["127.0.0.1:3000:3000"]
 
