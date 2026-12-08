@@ -6,6 +6,7 @@ import {
 } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 import {
+  BookInfo,
   IdempotencyKey,
   Item,
   ItemQuery,
@@ -17,6 +18,7 @@ import {
   pageOf,
   Problem,
   Transition,
+  Withdraw,
 } from "./schemas";
 
 const json = <T extends z.ZodType>(
@@ -66,6 +68,35 @@ export function openApiDocument() {
     summary: "One copy",
     request: { params: idParam },
     responses: { 200: json("The item", Item), 404: problem("No such item") },
+  });
+  r.registerPath({
+    method: "post",
+    path: "/api/v1/items/{id}/withdraw",
+    summary:
+      "Take an in-stock copy out of stock (damaged, lost, or added by mistake)",
+    request: { params: idParam, ...body(Withdraw) },
+    responses: {
+      200: json("The withdrawn item", Item),
+      ...writeErrors,
+      404: problem("No such item"),
+      409: problem("The copy is not in stock or belongs to an order"),
+    },
+  });
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/isbn/{isbn}",
+    summary: "Book details from Open Library, cached",
+    description:
+      "Accepts ISBN-13, ISBN-10 and hyphenated forms. Found books are cached for 30 days, unknown ISBNs for 1 day.",
+    request: { params: z.object({ isbn: z.string() }) },
+    responses: {
+      200: json("Book details", BookInfo),
+      404: problem("Open Library does not know this ISBN"),
+      422: problem("Not an ISBN"),
+      504: problem(
+        "Open Library did not answer in time; enter the details by hand",
+      ),
+    },
   });
   r.registerPath({
     method: "get",
