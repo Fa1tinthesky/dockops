@@ -95,6 +95,23 @@ describe("GET /api/v1/isbn/{isbn}", () => {
     expect(rows).toHaveLength(0);
   });
 
+  it("retries once after a connection reset, but not after a timeout", async () => {
+    const isbn = "9780553104073";
+    openLibrary
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(answer(isbn, record));
+    expect((await lookup(isbn)).status).toBe(200);
+    expect(openLibrary).toHaveBeenCalledTimes(2);
+
+    const slow = "9780606297738";
+    openLibrary.mockClear();
+    openLibrary.mockRejectedValueOnce(
+      new DOMException("timed out", "TimeoutError"),
+    );
+    expect((await lookup(slow)).status).toBe(504);
+    expect(openLibrary).toHaveBeenCalledTimes(1);
+  });
+
   it("serves an expired answer when Open Library is down", async () => {
     const isbn = "9780136083252";
     openLibrary.mockResolvedValueOnce(answer(isbn, { title: "Clean Code" }));
@@ -103,7 +120,7 @@ describe("GET /api/v1/isbn/{isbn}", () => {
       "update isbn_lookups set fetched_at = now() - interval '60 days' where isbn = $1",
       [isbn],
     );
-    openLibrary.mockRejectedValueOnce(new TypeError("fetch failed"));
+    openLibrary.mockRejectedValue(new TypeError("fetch failed")); // reset, and reset again on the retry
     const res = await lookup(isbn);
     expect(res.status).toBe(200);
     expect((await res.json()).title).toBe("Clean Code");
