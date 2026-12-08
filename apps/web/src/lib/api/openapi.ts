@@ -59,8 +59,23 @@ export function openApiDocument() {
     method: "post",
     path: "/api/v1/items",
     summary: "Add a copy to stock",
-    request: body(NewItem),
-    responses: { 201: json("Created", Item), ...writeErrors },
+    request: {
+      ...body(NewItem),
+      headers: z.object({
+        "Idempotency-Key": IdempotencyKey.optional().meta({
+          description:
+            "Retries with the same key return the first copy (200) instead of shelving another",
+        }),
+      }),
+    },
+    responses: {
+      201: json("Created", Item),
+      200: json(
+        "Replay of an earlier request with the same Idempotency-Key",
+        Item,
+      ),
+      ...writeErrors,
+    },
   });
   r.registerPath({
     method: "get",

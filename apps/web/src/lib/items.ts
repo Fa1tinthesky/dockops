@@ -41,10 +41,13 @@ export async function getItem(
 
 export async function createItem(
   input: z.output<typeof NewItem>,
-): Promise<Item> {
+  idempotencyKey: string | null,
+): Promise<{ item: Item; created: boolean }> {
+  // A concurrent request with the same key waits on the unique index until the first commits, then does nothing.
   const { rows } = await db().query<Item>(
-    `insert into items (isbn, title, authors, condition, shelf, price_cents)
-     values ($1, $2, $3, $4, $5, $6)
+    `insert into items (isbn, title, authors, condition, shelf, price_cents, idempotency_key)
+     values ($1, $2, $3, $4, $5, $6, $7)
+     on conflict (idempotency_key) do nothing
      returning ${ITEM_COLUMNS}`,
     [
       input.isbn,
@@ -53,9 +56,16 @@ export async function createItem(
       input.condition,
       input.shelf,
       input.price_cents,
+      idempotencyKey,
     ],
   );
-  return rows[0];
+  if (rows[0]) return { item: rows[0], created: true };
+  // shortcut: a replay returns the first copy even if its body differs, as for orders.
+  const first = await db().query<Item>(
+    `select ${ITEM_COLUMNS} from items where idempotency_key = $1`,
+    [idempotencyKey],
+  );
+  return { item: first.rows[0], created: false };
 }
 
 /**
