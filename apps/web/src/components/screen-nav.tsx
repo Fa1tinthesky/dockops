@@ -12,7 +12,7 @@ const screens = [
   { name: "Intake", key: "I", href: "/intake" },
   { name: "Orders", key: "O", href: "/orders" },
   { name: "Pick", key: "P", href: "/pick" },
-  { name: "Labels", key: "L", step: 5 },
+  { name: "Labels", key: "L", href: "/labels" },
   { name: "Agent", key: "A", step: 7 },
 ] as const;
 

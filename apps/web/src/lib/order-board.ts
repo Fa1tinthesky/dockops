@@ -76,7 +76,11 @@ const SIGNS: [
     (n, one) => ({
       icon: "arrow",
       message: `Ship ${n} packed ${one ? "order" : "orders"}`,
-      detail: ["Print the label first: an order cannot ship without one."],
+      detail: [
+        "Press ",
+        { code: "L" },
+        " for the label queue: an order cannot ship without one.",
+      ],
       figureLabel: "to ship",
     }),
   ],

@@ -31,6 +31,12 @@ const hints: Record<string, Hint[]> = {
     { keys: ["Space"], label: "in the tote" },
     { keys: ["Ctrl", "P"], label: "print" },
   ],
+  "/labels": [
+    { keys: ["↑", "↓"], label: "order" },
+    { keys: ["1", "5"], label: "courier", range: true },
+    { keys: ["Enter"], label: "print label" },
+    { keys: ["S"], label: "shipped" },
+  ],
 };
 
 export function StatusHints() {
