@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { get, params, post } from "@/../test/http";
 import { db } from "@/lib/db";
+import { GET as label } from "./[id]/label.pdf/route";
 import { GET as getOrder } from "./[id]/route";
+import { POST as shipment } from "./[id]/shipment/route";
+import { GET as pickList } from "../pick-list/route";
 import { POST as transition } from "./[id]/transitions/route";
 import { GET as listOrders, POST as createOrder } from "./route";
 
@@ -34,6 +37,23 @@ const place = (item_ids: number[], headers: Record<string, string> = {}) =>
     ),
     {},
   );
+
+const buyLabel = (id: number, carrier = "DPD") =>
+  shipment(
+    post(`/api/v1/orders/${id}/shipment`, { carrier }),
+    params({ id: String(id) }),
+  );
+
+/** A new order walked forward to the given status. */
+async function orderAt(status: string, copies = 1) {
+  const { id } = await (await place(await freeItems(copies))).json();
+  for (const to of ["listed", "reserved", "picked", "packed"]) {
+    if (to === status) break;
+    await move(id, to);
+  }
+  if (status !== "received") await move(id, status);
+  return id as number;
+}
 
 const move = (id: number, to: string) =>
   transition(
@@ -117,6 +137,7 @@ describe("orders API", () => {
       ["shipped", "sold"],
       ["delivered", "sold"],
     ] as const) {
+      if (to === "shipped") expect((await buyLabel(id)).status).toBe(201);
       const res = await move(id, to);
       expect(res.status, to).toBe(200);
       expect((await res.json()).status).toBe(to);
@@ -239,5 +260,67 @@ describe("orders API", () => {
     ).toBe(404);
     expect((await place([])).status).toBe(422);
     expect((await place([1, 1])).status).toBe(422);
+  });
+
+  describe("shipping labels", () => {
+    it("buys one label per packed order; asking again returns the same one", async () => {
+      const id = await orderAt("packed");
+      const first = await buyLabel(id, "Česká pošta");
+      expect(first.status).toBe(201);
+      const { shipment: s } = await first.json();
+      expect(s).toMatchObject({
+        carrier: "Česká pošta",
+        status: "label_created",
+      });
+      expect(s.tracking_no).toMatch(/^DR\d{9}CZ$/);
+
+      const again = await buyLabel(id, "DPD"); // a double Enter, even with another key pressed
+      expect(again.status).toBe(200);
+      expect((await again.json()).shipment.tracking_no).toBe(s.tracking_no);
+    });
+
+    it("409s a label for an order that is not packed, and 422s an unknown carrier", async () => {
+      const id = await orderAt("picked");
+      expect((await buyLabel(id)).status).toBe(409);
+      expect((await buyLabel(id, "FedEx")).status).toBe(422);
+    });
+
+    it("will not ship an order without a label", async () => {
+      const id = await orderAt("packed");
+      const res = await move(id, "shipped");
+      expect(res.status).toBe(409);
+      expect((await res.json()).title).toBe("No shipping label");
+      await buyLabel(id);
+      expect((await move(id, "shipped")).status).toBe(200);
+    });
+
+    it("serves the label as a 4x6 PDF once the shipment exists", async () => {
+      const id = await orderAt("packed");
+      const get_ = () =>
+        label(
+          get(`/api/v1/orders/${id}/label.pdf`),
+          params({ id: String(id) }),
+        );
+      expect((await get_()).status).toBe(404);
+      await buyLabel(id);
+      const res = await get_();
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("application/pdf");
+      expect(
+        new TextDecoder().decode((await res.arrayBuffer()).slice(0, 5)),
+      ).toBe("%PDF-");
+    });
+  });
+
+  it("lists the copies of reserved orders for picking, in shelf order", async () => {
+    const reserved = await orderAt("reserved", 3);
+    const notYet = await orderAt("listed", 1);
+    const lines: { shelf: string; order_id: number }[] = await (
+      await pickList(get("/api/v1/pick-list"), {})
+    ).json();
+    expect(lines.filter((l) => l.order_id === reserved)).toHaveLength(3);
+    expect(lines.some((l) => l.order_id === notYet)).toBe(false);
+    const shelves = lines.map((l) => l.shelf);
+    expect(shelves).toEqual([...shelves].sort());
   });
 });

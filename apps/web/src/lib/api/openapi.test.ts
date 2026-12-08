@@ -12,7 +12,10 @@ describe("GET /api/v1/openapi.json", () => {
       "/api/v1/items/{id}/withdraw",
       "/api/v1/orders",
       "/api/v1/orders/{id}",
+      "/api/v1/orders/{id}/label.pdf",
+      "/api/v1/orders/{id}/shipment",
       "/api/v1/orders/{id}/transitions",
+      "/api/v1/pick-list",
     ]);
     expect(doc.components.schemas).toHaveProperty("OrderDetail");
     expect(
