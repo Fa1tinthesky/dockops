@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Hind, JetBrains_Mono } from "next/font/google";
-import { Kbd } from "@/components/kbd";
+import { ScreenNav } from "@/components/screen-nav";
+import { StatusHints } from "@/components/status-hints";
 import { getServices } from "@/lib/health";
 import "./globals.css";
 
@@ -21,15 +22,6 @@ export const metadata: Metadata = {
   description: "Warehouse console for a small used-book seller",
 };
 
-// Screens come online as build steps land; until then they show disabled, with the key they will answer to.
-const screens = [
-  { name: "Intake", key: "I", step: 4 },
-  { name: "Orders", key: "O", step: 5 },
-  { name: "Pick", key: "P", step: 5 },
-  { name: "Labels", key: "L", step: 5 },
-  { name: "Agent", key: "A", step: 7 },
-];
-
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const services = await getServices();
 
@@ -46,45 +38,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           >
             DOCK/OPS
           </Link>
-          <nav
-            aria-label="Screens"
-            className="relative flex min-w-0 overflow-x-auto [mask-image:linear-gradient(to_right,black_80%,transparent)] md:[mask-image:none]"
-          >
-            <Link
-              href="/"
-              aria-current="page"
-              className="flex items-center border-b-4 border-sign px-3 pt-1 font-semibold md:px-4"
-            >
-              Board
-            </Link>
-            {screens.map((s) => (
-              <span
-                key={s.name}
-                aria-disabled="true"
-                className="flex items-center gap-2 px-3 pt-1 font-semibold whitespace-nowrap text-muted md:px-4"
-              >
-                {s.name}
-                <span className="sr-only">
-                  , arrives in build step {s.step}
-                </span>
-                <span className="hidden md:inline">
-                  <Kbd>{s.key}</Kbd>
-                </span>
-              </span>
-            ))}
-          </nav>
+          <ScreenNav />
         </header>
         <main className="flex-1">{children}</main>
         <footer
           data-surface="dark"
-          className="sticky bottom-0 flex h-8 shrink-0 items-center gap-6 bg-ink px-4 text-sm text-muted md:px-6"
+          className="sticky bottom-0 flex h-8 shrink-0 items-center gap-6 bg-ink px-4 text-sm whitespace-nowrap text-muted md:px-6"
         >
-          <span className="hidden md:inline">
-            <Kbd>Tab</Kbd> next
-          </span>
-          <span className="hidden md:inline">
-            <Kbd>Shift</Kbd> <Kbd>Tab</Kbd> back
-          </span>
+          <StatusHints />
           <ul
             aria-label="Service health"
             className="ml-auto flex gap-4 font-mono"

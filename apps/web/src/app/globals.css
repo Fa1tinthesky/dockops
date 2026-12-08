@@ -17,6 +17,7 @@
 
 @layer base {
   html {
+    scroll-padding-bottom: 2rem; /* keep focused fields clear of the sticky status bar (WCAG 2.4.11) */
     color-scheme: light;
     scrollbar-color: var(--color-frame) var(--color-well);
   }
