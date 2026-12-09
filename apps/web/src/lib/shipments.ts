@@ -82,3 +82,46 @@ export async function listInFlight(): Promise<InFlightShipment[]> {
   );
   return rows;
 }
+
+export type StuckParcel = {
+  order_id: number;
+  customer_name: string;
+  city: string;
+  carrier: string;
+  tracking_no: string;
+  problem: "no_scan" | "delivery_failed";
+  last_code: string | null;
+  last_scan_at: string;
+  hours_since: number;
+};
+
+/**
+ * Shipped orders whose parcel needs a person: the carrier has not scanned it for `hours`, or reported
+ * a failed delivery. Orders already in exception are left out; someone is on them.
+ */
+export async function listStuckParcels(hours: number): Promise<StuckParcel[]> {
+  const { rows } = await db().query<StuckParcel>(
+    `select o.id as order_id, o.customer_name, o.address ->> 'city' as city, s.carrier, s.tracking_no,
+       case when s.status = 'exception' then 'delivery_failed' else 'no_scan' end as problem,
+       (select code from tracking_events t where t.shipment_id = s.id
+        order by occurred_at desc, id desc limit 1) as last_code,
+       coalesce(s.last_event_at, o.updated_at) as last_scan_at,
+       floor(extract(epoch from now() - coalesce(s.last_event_at, o.updated_at)) / 3600)::int as hours_since
+     from shipments s join orders o on o.id = s.order_id
+     where o.status = 'shipped'
+       and (s.status = 'exception' or coalesce(s.last_event_at, o.updated_at) < now() - make_interval(hours => $1))
+     order by last_scan_at`,
+    [hours],
+  );
+  return rows;
+}
+
+/** One order's carrier scans, newest first. */
+export async function orderScans(orderId: number) {
+  const { rows } = await db().query<{ code: string; occurred_at: string }>(
+    `select t.code, t.occurred_at from tracking_events t join shipments s on s.id = t.shipment_id
+     where s.order_id = $1 order by t.occurred_at desc, t.id desc`,
+    [orderId],
+  );
+  return rows;
+}

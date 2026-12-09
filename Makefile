@@ -14,6 +14,7 @@ help: ## List targets
 
 # Only for the host processes of make dev: exported globally it would also override .env for docker compose.
 dev: export TRACKER_WEBHOOK_SECRET ?= dockops-dev
+dev: export GEMINI_API_KEY ?= $(shell sed -n 's/^GEMINI_API_KEY=//p' .env 2>/dev/null)
 dev: ## Postgres in Docker (migrated); web and tracker on the host with hot reload
 	$(COMPOSE) run --rm migrate
 	trap 'kill 0' INT TERM EXIT; pnpm --filter web dev & (cd $(TRACKER) && go run ./cmd/tracker) & wait

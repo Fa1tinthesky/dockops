@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
+    "@google/genai": "3.7.0",
     "@zxing/browser": "^0.2.1",
     "bwip-js": "^4.11.4",
     "next": "16.5.0",

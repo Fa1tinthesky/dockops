@@ -6,6 +6,7 @@ import {
 } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 import {
+  AgentMessage,
   BookInfo,
   Decision,
   IdempotencyKey,
@@ -258,6 +259,22 @@ export function openApiDocument() {
     },
   });
 
+  r.registerPath({
+    method: "post",
+    path: "/api/v1/agent/messages",
+    summary: "Ask the ops agent (Gemini) one question",
+    description:
+      "Streams JSON lines: text as it is written, each tool call, each proposal it adds, then done with the history to send with the next question. The agent can read orders and parcels and add proposals; it cannot change an order.",
+    request: body(AgentMessage),
+    responses: {
+      200: {
+        description: "One event per line, ending with a done event",
+        content: { "application/x-ndjson": { schema: z.string() } },
+      },
+      ...writeErrors,
+      503: problem("GEMINI_API_KEY is not set"),
+    },
+  });
   r.registerPath({
     method: "get",
     path: "/api/v1/proposals",

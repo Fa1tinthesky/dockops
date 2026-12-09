@@ -202,6 +202,24 @@ export const ProposalQuery = z.strictObject({
   status: AuditStatus.default("proposed"),
 });
 
+/**
+ * One question to the ops agent, with the conversation so far as Gemini returned it. The page keeps the
+ * history; a client could send a made-up one, but the agent still only proposes, and a person approves.
+ */
+export const AgentMessage = z
+  .strictObject({
+    message: z.string().trim().min(1).max(2000),
+    history: z
+      .array(
+        z.object({
+          role: z.enum(["user", "model"]),
+          parts: z.array(z.record(z.string(), z.unknown())).min(1).max(50),
+        }),
+      )
+      .max(200),
+  })
+  .meta({ id: "AgentMessage" });
+
 /** Approve and reject take an empty JSON body: it is what puts them through the Origin check. */
 export const Decision = z.strictObject({}).meta({ id: "Decision" });
 
