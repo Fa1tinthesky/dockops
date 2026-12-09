@@ -116,3 +116,24 @@ export function waited(since: string, now = Date.now()): string {
   if (h < 24) return `${h} h ${String(min % 60).padStart(2, "0")} min`;
   return `${Math.floor(h / 24)} d ${h % 24} h`;
 }
+
+// Carrier scans in the warehouse's words. A code we have no words for shows as sent.
+const SCANS: Record<string, string> = {
+  label_created: "Label printed",
+  picked_up: "Picked up by the courier",
+  in_transit: "In transit",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  address_unknown: "Not delivered: address unknown",
+};
+export const scanLabel = (code: string) => SCANS[code] ?? code;
+
+/** When a scan happened, in warehouse time: "9 Dec, 14:05". */
+export const scanTime = (at: string) =>
+  new Date(at).toLocaleString("en-GB", {
+    timeZone: "Europe/Prague",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });

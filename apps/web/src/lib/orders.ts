@@ -252,7 +252,12 @@ export type BoardOrder = Pick<
     title: string;
     authors: string[];
   }[];
-  shipment: { carrier: string; tracking_no: string } | null;
+  shipment: {
+    carrier: string;
+    tracking_no: string;
+    status: Shipment["status"];
+    events: { code: string; occurred_at: string }[]; // newest first
+  } | null;
 };
 
 /** Orders per status, every status present (zero when empty). */
@@ -274,7 +279,10 @@ export async function listBoardOrders(
     `select o.id, o.status, o.previous_status, o.customer_name, o.address, o.updated_at,
        coalesce(json_agg(json_build_object('id', i.id, 'shelf', i.shelf, 'title', i.title, 'authors', i.authors)
                 order by i.shelf, i.id) filter (where i.id is not null), '[]') as items,
-       (select json_build_object('carrier', s.carrier, 'tracking_no', s.tracking_no)
+       (select json_build_object('carrier', s.carrier, 'tracking_no', s.tracking_no, 'status', s.status,
+                 'events', (select coalesce(json_agg(json_build_object('code', t.code, 'occurred_at', t.occurred_at)
+                                                     order by t.occurred_at desc, t.id desc), '[]')
+                            from tracking_events t where t.shipment_id = s.id))
           from shipments s where s.order_id = o.id) as shipment
      from orders o
      left join order_items oi on oi.order_id = o.id

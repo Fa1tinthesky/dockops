@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { BASE, get, params, post } from "@/../test/http";
 import { db } from "@/lib/db";
+import { listBoardOrders } from "@/lib/orders";
 import { sign } from "@/lib/tracking";
 import { GET as inFlight } from "../shipments/in-flight/route";
 import { POST as shipment } from "../orders/[id]/shipment/route";
@@ -117,6 +118,16 @@ describe("tracking webhook", () => {
     );
     expect((await done.json()).status).toBe("delivered");
     expect(await orderStatus(orderId)).toBe("delivered");
+
+    const board = await listBoardOrders("delivered", 500);
+    expect(board.find((o) => o.id === orderId)?.shipment).toMatchObject({
+      status: "delivered",
+      events: [
+        { code: "delivered" },
+        { code: "out_for_delivery" },
+        { code: "picked_up" },
+      ],
+    });
   });
 
   it("treats a resend as a no-op and never lets a late event roll the status back", async () => {

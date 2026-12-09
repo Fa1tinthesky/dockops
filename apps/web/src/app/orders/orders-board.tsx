@@ -6,7 +6,13 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Kbd } from "@/components/kbd";
 import { Mono, signText } from "@/components/mono";
 import { SignBand } from "@/components/sign-band";
-import { type BoardSign, type Counts, statusLabel } from "@/lib/order-board";
+import {
+  type BoardSign,
+  type Counts,
+  scanLabel,
+  scanTime,
+  statusLabel,
+} from "@/lib/order-board";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/order-state";
 import type { BoardOrder } from "@/lib/orders";
 import { useScreenKeys } from "@/lib/use-screen-keys";
@@ -400,15 +406,37 @@ function OrderDetail({
           </li>
         ))}
       </ul>
-      <p>
-        {o.address.street}, {o.address.postal_code} {o.address.city},{" "}
-        {o.address.country}
-        {o.shipment && (
-          <span className="block">
-            {o.shipment.carrier} <Mono>{o.shipment.tracking_no}</Mono>
-          </span>
+      <div>
+        <p>
+          {o.address.street}, {o.address.postal_code} {o.address.city},{" "}
+          {o.address.country}
+          {o.shipment && (
+            <span className="block">
+              {o.shipment.carrier} <Mono>{o.shipment.tracking_no}</Mono>
+            </span>
+          )}
+        </p>
+        {o.shipment && o.shipment.events.length > 0 && (
+          <ol aria-label="Carrier scans, newest first" className="mt-2">
+            {o.shipment.events.map((e) => (
+              <li
+                key={`${e.code}-${e.occurred_at}`}
+                className={
+                  e.code === "address_unknown" ? "font-semibold text-alert" : ""
+                }
+              >
+                <time
+                  dateTime={e.occurred_at}
+                  className="mr-4 inline-block w-[13ch] font-mono whitespace-nowrap tabular-nums"
+                >
+                  {scanTime(e.occurred_at)}
+                </time>
+                {scanLabel(e.code)}
+              </li>
+            ))}
+          </ol>
         )}
-      </p>
+      </div>
       <div className="flex flex-wrap gap-3 md:col-span-2">
         {/* Enter still asks the server, so a missing label is refused with its reason in the sign band. */}
         {needsLabel ? (
