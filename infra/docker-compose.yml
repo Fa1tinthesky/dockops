@@ -46,6 +46,8 @@ services:
       TRACKER_URL: http://tracker:8080
       SHIP_FROM: ${SHIP_FROM:-}
       TRACKER_WEBHOOK_SECRET: ${TRACKER_WEBHOOK_SECRET:-dockops-dev} # dev default like the DB password; set your own in .env
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-} # empty: the agent answers 503, everything else works
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
       INTERNAL_HOSTS: web:3000 # the tracker's name for us; accepted only on its signed endpoints (proxy.ts)
       DATABASE_URL: postgres://${POSTGRES_USER:-dockops}@postgres:5432/${POSTGRES_DB:-dockops}
       PGPASSWORD: ${POSTGRES_PASSWORD:-dockops} # kept out of the URL, as for migrate
