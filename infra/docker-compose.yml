@@ -25,7 +25,10 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-dockops}:${POSTGRES_PASSWORD:-dockops}@postgres:5432/${POSTGRES_DB:-dockops}
+      # The password travels as PGPASSWORD, which psql and node-pg read when the URL has none.
+      # Inside the URL, characters such as # @ / : would need percent-encoding or cut it short.
+      DATABASE_URL: postgres://${POSTGRES_USER:-dockops}@postgres:5432/${POSTGRES_DB:-dockops}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-dockops}
     volumes:
       - ../supabase:/repo/supabase:ro
       - ./db:/repo/infra/db:ro
@@ -44,7 +47,8 @@ services:
       SHIP_FROM: ${SHIP_FROM:-}
       TRACKER_WEBHOOK_SECRET: ${TRACKER_WEBHOOK_SECRET:-dockops-dev} # dev default like the DB password; set your own in .env
       INTERNAL_HOSTS: web:3000 # the tracker's name for us; accepted only on its signed endpoints (proxy.ts)
-      DATABASE_URL: postgres://${POSTGRES_USER:-dockops}:${POSTGRES_PASSWORD:-dockops}@postgres:5432/${POSTGRES_DB:-dockops}
+      DATABASE_URL: postgres://${POSTGRES_USER:-dockops}@postgres:5432/${POSTGRES_DB:-dockops}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-dockops} # kept out of the URL, as for migrate
     ports: ["127.0.0.1:3000:3000"]
 
   tracker:

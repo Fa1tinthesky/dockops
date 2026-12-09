@@ -1,7 +1,7 @@
 #!/bin/sh
 # Apply supabase/migrations/*.sql in filename order. Each file commits together with its bookkeeping row,
 # or not at all. Bookkeeping uses the table the Supabase CLI uses, so `supabase migration list` agrees.
-# Usage: DATABASE_URL=postgres://user:pass@host:port/db migrate.sh [migrations-dir]
+# Usage: DATABASE_URL=postgres://user@host:port/db PGPASSWORD=... migrate.sh [migrations-dir]
 set -eu
 export PGOPTIONS="${PGOPTIONS:--c client_min_messages=warning}" # hide "already exists, skipping" notices
 : "${DATABASE_URL:?set DATABASE_URL}"
