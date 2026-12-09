@@ -1,6 +1,7 @@
 import { DatabaseError } from "pg";
 import { z } from "zod";
 import { allowedOrigins } from "./origins";
+import { verify } from "@/lib/tracking";
 import { IdempotencyKey } from "./schemas";
 
 /** Thrown anywhere under a route handler; route() turns it into a problem+json response. */
@@ -77,6 +78,35 @@ export async function readJson<S extends z.ZodType>(
   let body: unknown;
   try {
     body = await req.json();
+  } catch {
+    throw new ApiError(400, "Malformed JSON");
+  }
+  return validate(schema, body);
+}
+
+/**
+ * Reads a server-to-server webhook body. It has no browser behind it, so instead of the Origin check
+ * the sender proves itself with an HMAC signature over the raw bytes (lib/tracking.ts).
+ */
+export async function readSignedJson<S extends z.ZodType>(
+  req: Request,
+  schema: S,
+  secret: string | undefined,
+): Promise<z.output<S>> {
+  // Fail closed: without a configured secret nothing can be verified, so nothing is accepted.
+  if (!secret)
+    throw new ApiError(503, "Webhook not configured", {
+      detail: "set TRACKER_WEBHOOK_SECRET",
+    });
+  const raw = await req.text();
+  if (!verify(secret, req.headers.get("tracker-signature"), raw)) {
+    throw new ApiError(401, "Bad signature", {
+      detail: "Tracker-Signature is missing, wrong, or older than 5 minutes",
+    });
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
   } catch {
     throw new ApiError(400, "Malformed JSON");
   }

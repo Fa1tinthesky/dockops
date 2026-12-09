@@ -16,6 +16,8 @@ describe("GET /api/v1/openapi.json", () => {
       "/api/v1/orders/{id}/shipment",
       "/api/v1/orders/{id}/transitions",
       "/api/v1/pick-list",
+      "/api/v1/shipments/in-flight",
+      "/api/v1/tracking-events",
     ]);
     expect(doc.components.schemas).toHaveProperty("OrderDetail");
     expect(

@@ -202,13 +202,16 @@ begin
       elsif path[step] = 'shipped' then
         update items set status = 'sold' where id in (select item_id from order_items where order_id = o);
         carrier := carriers[1 + i % array_length(carriers, 1)];
+        -- The tracker simulation reads a parcel's fate from the last digit of its tracking number
+        -- (0 stuck, 1 failed delivery, 2-9 delivered; services/tracker/cmd/tracker/sim.go), so the
+        -- stuck three keep a 0 and stay stuck, and the parcels still moving get delivered.
         insert into shipments (order_id, carrier, tracking_no)
-        values (o, carrier, case carrier
+        values (o, carrier, regexp_replace(case carrier
           when 'Česká pošta' then 'DR' || lpad(floor(random() * 1e9)::bigint::text, 9, '0') || 'CZ'
           when 'Zásilkovna' then 'Z' || lpad(floor(random() * 1e10)::bigint::text, 10, '0')
           when 'DPD' then lpad(floor(random() * 1e14)::bigint::text, 14, '0')
           else lpad(floor(random() * 1e11)::bigint::text, 11, '0')
-        end)
+        end, '[0-9]([A-Z]*)$', case when kind = 'stuck' then '0' else (2 + floor(random() * 8))::int::text end || '\1'))
         returning id into sid;
       end if;
     end loop;

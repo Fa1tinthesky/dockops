@@ -15,6 +15,13 @@ begin
     where o.status = 'shipped' and s.status = 'in_transit' and s.last_event_at < now() - interval '72 hours'
   ) = 3, 'three stuck parcels (no scan for over 72h)';
 
+  -- services/tracker reads a parcel's fate from its last digit; 0 keeps it stuck.
+  assert not exists (
+    select 1 from shipments s join orders o on o.id = s.order_id
+    where o.status = 'shipped'
+      and (s.last_event_at < now() - interval '72 hours') <> (substring(s.tracking_no from '([0-9])[A-Z]*$') = '0')
+  ), 'the stuck parcels, and only they, end in 0';
+
   assert not exists (
     select 1 from orders o where not exists (select 1 from order_items oi where oi.order_id = o.id)
   ), 'every order has at least one item';

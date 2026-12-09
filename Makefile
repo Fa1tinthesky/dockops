@@ -9,6 +9,8 @@ export DATABASE_URL ?= postgres://dockops:dockops@localhost:5433/dockops
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-9s %s\n", $$1, $$2}'
 
+# Only for the host processes of make dev: exported globally it would also override .env for docker compose.
+dev: export TRACKER_WEBHOOK_SECRET ?= dockops-dev
 dev: ## Postgres in Docker (migrated); web and tracker on the host with hot reload
 	$(COMPOSE) run --rm migrate
 	trap 'kill 0' INT TERM EXIT; pnpm --filter web dev & (cd $(TRACKER) && go run ./cmd/tracker) & wait
