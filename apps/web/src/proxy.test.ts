@@ -29,4 +29,20 @@ describe("proxy: DNS rebinding guard", () => {
     expect(proxy(withHost("localhost:3000"))?.status).toBe(421);
     vi.unstubAllEnvs();
   });
+
+  it("accepts INTERNAL_HOSTS only on the signed tracker paths", () => {
+    vi.stubEnv("INTERNAL_HOSTS", "web:3000");
+    const at = (path: string) =>
+      proxy(
+        new Request(`http://web:3000${path}`, {
+          headers: { host: "web:3000" },
+        }),
+      );
+    expect(at("/api/v1/tracking-events")).toBeUndefined();
+    expect(at("/api/v1/shipments/in-flight")).toBeUndefined();
+    expect(at("/api/v1/orders")?.status).toBe(421);
+    expect(at("/orders")?.status).toBe(421);
+    vi.unstubAllEnvs();
+    expect(at("/api/v1/tracking-events")?.status).toBe(421);
+  });
 });

@@ -43,9 +43,7 @@ services:
       TRACKER_URL: http://tracker:8080
       SHIP_FROM: ${SHIP_FROM:-}
       TRACKER_WEBHOOK_SECRET: ${TRACKER_WEBHOOK_SECRET:-dockops-dev} # dev default like the DB password; set your own in .env
-      # The tracker calls the API as http://web:3000, so the Host check must know that name. A browser
-      # never reaches us by it: "web" only resolves inside the compose network.
-      ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://web:3000
+      INTERNAL_HOSTS: web:3000 # the tracker's name for us; accepted only on its signed endpoints (proxy.ts)
       DATABASE_URL: postgres://${POSTGRES_USER:-dockops}:${POSTGRES_PASSWORD:-dockops}@postgres:5432/${POSTGRES_DB:-dockops}
     ports: ["127.0.0.1:3000:3000"]
 
