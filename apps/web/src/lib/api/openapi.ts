@@ -247,8 +247,11 @@ export function openApiDocument() {
     summary: "Parcels the carrier still has",
     description:
       "Shipments of shipped orders that are neither delivered nor failed, with their last event. The tracker simulation polls this.",
+    request: { headers: z.object({ "tracker-signature": z.string() }) },
     responses: {
       200: json("Parcels in flight", z.array(InFlightShipment)),
+      401: problem("Signature missing, wrong or too old (sign the empty body)"),
+      503: problem("TRACKER_WEBHOOK_SECRET is not set"),
     },
   });
 

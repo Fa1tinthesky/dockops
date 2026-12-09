@@ -85,14 +85,12 @@ export async function readJson<S extends z.ZodType>(
 }
 
 /**
- * Reads a server-to-server webhook body. It has no browser behind it, so instead of the Origin check
- * the sender proves itself with an HMAC signature over the raw bytes (lib/tracking.ts).
+ * Checks a server-to-server request (services/tracker) and returns its raw body. No browser is behind it,
+ * so instead of the Origin and Host checks the sender proves itself with an HMAC signature over the body
+ * (lib/tracking.ts). A GET signs the empty body.
  */
-export async function readSignedJson<S extends z.ZodType>(
-  req: Request,
-  schema: S,
-  secret: string | undefined,
-): Promise<z.output<S>> {
+export async function readSigned(req: Request): Promise<string> {
+  const secret = process.env.TRACKER_WEBHOOK_SECRET;
   // Fail closed: without a configured secret nothing can be verified, so nothing is accepted.
   if (!secret)
     throw new ApiError(503, "Webhook not configured", {
@@ -104,6 +102,14 @@ export async function readSignedJson<S extends z.ZodType>(
       detail: "Tracker-Signature is missing, wrong, or older than 5 minutes",
     });
   }
+  return raw;
+}
+
+export async function readSignedJson<S extends z.ZodType>(
+  req: Request,
+  schema: S,
+): Promise<z.output<S>> {
+  const raw = await readSigned(req);
   let body: unknown;
   try {
     body = JSON.parse(raw);

@@ -78,6 +78,14 @@ function event(
   });
 }
 
+/** The in-flight list, signed over the empty body as services/tracker asks for it. */
+const signedGet = () =>
+  new Request(`${BASE}/api/v1/shipments/in-flight`, {
+    headers: {
+      "tracker-signature": sign(SECRET, "", Math.floor(Date.now() / 1000)),
+    },
+  });
+
 const orderStatus = async (id: number) =>
   (
     await db().query<{ status: string }>(
@@ -158,13 +166,18 @@ describe("tracking webhook", () => {
     process.env.TRACKER_WEBHOOK_SECRET = SECRET;
   });
 
+  it("lists in-flight parcels only for a signed request", async () => {
+    expect(
+      (await inFlight(get("/api/v1/shipments/in-flight"), {})).status,
+    ).toBe(401);
+    expect((await inFlight(signedGet(), {})).status).toBe(200);
+  });
+
   it("lists in-flight parcels with their last event until they are delivered or fail", async () => {
     const moving = await shippedParcel();
     const failing = await shippedParcel();
     const list = async () =>
-      (await (
-        await inFlight(get("/api/v1/shipments/in-flight"), {})
-      ).json()) as {
+      (await (await inFlight(signedGet(), {})).json()) as {
         tracking_no: string;
         last_code: string | null;
         since: string;
