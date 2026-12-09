@@ -35,7 +35,7 @@ func TestNextCode(t *testing.T) {
 }
 
 func TestSignMatchesWeb(t *testing.T) {
-	// The same vector is in apps/web/src/lib/tracking.test.ts: both sides must agree byte for byte.
+	// The same vector is in apps/web/src/lib/api/signature.test.ts: both sides must agree byte for byte.
 	got := sign("test-secret", []byte(`{"code":"delivered"}`), 1800000000)
 	want := "t=1800000000,v1=50a68a4bf3a5179ee73cb597f4ef138bc0a50363721c1068bcd71a50704c4580"
 	if !hmac.Equal([]byte(got), []byte(want)) {

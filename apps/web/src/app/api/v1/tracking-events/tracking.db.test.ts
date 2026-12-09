@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BASE, get, params, post } from "@/../test/http";
 import { db } from "@/lib/db";
 import { listBoardOrders } from "@/lib/orders";
-import { sign } from "@/lib/tracking";
+import { sign } from "@/lib/api/signature";
 import { GET as inFlight } from "../shipments/in-flight/route";
 import { POST as shipment } from "../orders/[id]/shipment/route";
 import { POST as transition } from "../orders/[id]/transitions/route";
@@ -95,8 +95,12 @@ const orderStatus = async (id: number) =>
     )
   ).rows[0].status;
 
-beforeAll(() => {
-  process.env.TRACKER_WEBHOOK_SECRET = SECRET;
+// stubEnv is undone after each test even when one fails, so a failure cannot leak into the next test.
+beforeEach(() => {
+  vi.stubEnv("TRACKER_WEBHOOK_SECRET", SECRET);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("tracking webhook", () => {
@@ -172,9 +176,17 @@ describe("tracking webhook", () => {
     ).toBe(404);
     expect((await send(event(trackingNo, "lost_at_sea", at))).status).toBe(422);
 
-    delete process.env.TRACKER_WEBHOOK_SECRET;
+    vi.stubEnv("TRACKER_WEBHOOK_SECRET", "");
     expect((await send(event(trackingNo, "picked_up", at))).status).toBe(503);
-    process.env.TRACKER_WEBHOOK_SECRET = SECRET;
+  });
+
+  it("refuses a browser request before reading it, even a correctly signed one", async () => {
+    const { trackingNo } = await shippedParcel();
+    const req = event(trackingNo, "picked_up", "2026-12-01T08:00:00Z");
+    req.headers.set("origin", "https://evil.example");
+    const res = await send(req);
+    expect(res.status).toBe(403);
+    expect(req.bodyUsed).toBe(false);
   });
 
   it("lists in-flight parcels only for a signed request", async () => {

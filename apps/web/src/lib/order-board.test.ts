@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  boardSign,
-  emptyCounts,
-  scanLabel,
-  scanTime,
-  waited,
-} from "./order-board";
+import { boardSign, emptyCounts, scanTime, waited } from "./order-board";
 
 const counts = (c: Partial<ReturnType<typeof emptyCounts>>) => ({
   ...emptyCounts(),
@@ -56,11 +50,6 @@ describe("waited", () => {
 });
 
 describe("scans", () => {
-  it("names known codes and passes unknown ones through", () => {
-    expect(scanLabel("out_for_delivery")).toBe("Out for delivery");
-    expect(scanLabel("customs_hold")).toBe("customs_hold");
-  });
-
   it("shows the time in Prague, the warehouse's clock", () => {
     expect(scanTime("2026-12-09T13:05:00Z")).toBe("9 Dec, 14:05");
     expect(scanTime("2026-07-01T22:30:00+00:00")).toBe("2 Jul, 00:30"); // summer time, and the JSON form Postgres sends

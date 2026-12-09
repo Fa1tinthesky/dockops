@@ -7,7 +7,7 @@ import type {
 } from "@/lib/api/schemas";
 import { db, tx } from "@/lib/db";
 import type { OrderStatus } from "@/lib/order-state";
-import { EVENT_STATUS } from "@/lib/tracking";
+import { EVENTS } from "@/lib/tracking";
 
 /**
  * Records one carrier event. A resend of the same event changes nothing (created = false).
@@ -49,7 +49,7 @@ export async function recordTrackingEvent(
       Date.parse(e.occurred_at) >= Date.parse(s.last_event_at);
 
     if (created && newest) {
-      const status = EVENT_STATUS[e.code];
+      const status = EVENTS[e.code].status;
       await c.query(
         "update shipments set status = $2, last_event_at = $3 where id = $1",
         [s.id, status, e.occurred_at],
