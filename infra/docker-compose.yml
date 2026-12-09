@@ -49,6 +49,10 @@ services:
 
   tracker:
     build: ../services/tracker
+    environment:
+      TRACKER_WEB_URL: http://web:3000
+      TRACKER_WEBHOOK_SECRET: ${TRACKER_WEBHOOK_SECRET:-dockops-dev}
+      TRACKER_STEP: ${TRACKER_STEP:-20s}
     ports: ["127.0.0.1:8080:8080"]
 
   prometheus:
