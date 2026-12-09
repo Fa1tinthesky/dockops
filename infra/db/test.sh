@@ -1,7 +1,7 @@
 #!/bin/sh
 # Database tests on a throwaway database, so dev data is never touched:
 # migrate twice (the second run must be a no-op), seed, run supabase/tests/*.sql, drop the database.
-# Usage: DATABASE_URL=postgres://user:pass@host:port/db test.sh   (the role needs CREATEDB)
+# Usage: DATABASE_URL=postgres://user@host:port/db PGPASSWORD=... test.sh   (the role needs CREATEDB)
 set -eu
 export PGOPTIONS="${PGOPTIONS:--c client_min_messages=warning}" # hide "already exists, skipping" notices
 : "${DATABASE_URL:?set DATABASE_URL}"

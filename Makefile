@@ -1,8 +1,11 @@
 # Every target runs from the repo root. `make help` lists them.
 COMPOSE := docker compose -f infra/docker-compose.yml $(if $(wildcard .env),--env-file .env)
 TRACKER := services/tracker
-# For processes on the host (make dev, make test-api). Matches the compose defaults; override if you changed .env.
-export DATABASE_URL ?= postgres://dockops:dockops@localhost:5433/dockops
+# For processes on the host (make dev, make test-api). Matches the compose defaults; override if you changed
+# user, port or database name in .env. The password comes from .env as PGPASSWORD, outside the URL, so any
+# characters work (sed rather than include: make would read a # in the value as a comment).
+export DATABASE_URL ?= postgres://dockops@localhost:5433/dockops
+export PGPASSWORD ?= $(or $(shell sed -n 's/^POSTGRES_PASSWORD=//p' .env 2>/dev/null),dockops)
 
 .PHONY: help dev test test-db test-api lint fmt up down migrate seed db-reset k8s-up
 
