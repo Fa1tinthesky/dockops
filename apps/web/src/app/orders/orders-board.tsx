@@ -9,10 +9,10 @@ import { SignBand } from "@/components/sign-band";
 import {
   type BoardSign,
   type Counts,
-  scanLabel,
   scanTime,
   statusLabel,
 } from "@/lib/order-board";
+import { scanLabel } from "@/lib/tracking";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/order-state";
 import type { BoardOrder } from "@/lib/orders";
 import { useScreenKeys } from "@/lib/use-screen-keys";

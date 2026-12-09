@@ -145,7 +145,7 @@ func (s *sim) send(ctx context.Context, e event) string {
 	}
 }
 
-// sign makes the Tracker-Signature header web checks (apps/web/src/lib/tracking.ts):
+// sign makes the Tracker-Signature header web checks (apps/web/src/lib/api/signature.ts):
 // t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">. The timestamp is signed too, so an old request
 // cannot be replayed with a new one.
 func sign(secret string, body []byte, t int64) string {

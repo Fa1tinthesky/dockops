@@ -1,7 +1,7 @@
 import { DatabaseError } from "pg";
 import { z } from "zod";
 import { allowedOrigins } from "./origins";
-import { verify } from "@/lib/tracking";
+import { verify } from "./signature";
 import { IdempotencyKey } from "./schemas";
 
 /** Thrown anywhere under a route handler; route() turns it into a problem+json response. */
@@ -87,9 +87,15 @@ export async function readJson<S extends z.ZodType>(
 /**
  * Checks a server-to-server request (services/tracker) and returns its raw body. No browser is behind it,
  * so instead of the Origin and Host checks the sender proves itself with an HMAC signature over the body
- * (lib/tracking.ts). A GET signs the empty body.
+ * (lib/api/signature.ts). A GET signs the empty body.
  */
 export async function readSigned(req: Request): Promise<string> {
+  // Browsers send Origin on every cross-site POST; the tracker never does. Refusing here, before the body
+  // is read, stops any open web page from making us buffer a huge request just to fail its signature.
+  if (req.headers.get("origin") !== null)
+    throw new ApiError(403, "Origin not allowed", {
+      detail: "tracker endpoints do not take browser requests",
+    });
   const secret = process.env.TRACKER_WEBHOOK_SECRET;
   // Fail closed: without a configured secret nothing can be verified, so nothing is accepted.
   if (!secret)
