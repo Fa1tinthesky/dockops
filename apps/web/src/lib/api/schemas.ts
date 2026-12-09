@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isIsbn13 } from "@/lib/isbn";
 import { ORDER_STATUSES } from "@/lib/order-state";
 import { CARRIERS } from "@/lib/shipping";
+import { EVENT_CODES } from "@/lib/tracking";
 
 const Id = z.int().positive();
 const Timestamp = z.iso.datetime();
@@ -148,6 +149,31 @@ export const PickLine = z
     condition: z.int(),
   })
   .meta({ id: "PickLine" });
+
+/** A carrier webhook. The parcel is named the way the carrier knows it: carrier plus tracking number. */
+export const TrackingEvent = z
+  .strictObject({
+    carrier: z.enum(CARRIERS),
+    tracking_no: z.string().min(1).max(40),
+    code: z.enum(EVENT_CODES), // shortcut: unknown codes are a 422; a real carrier's new code would need adding here
+    occurred_at: Timestamp,
+    payload: z.record(z.string(), z.unknown()).default({}),
+  })
+  .meta({ id: "TrackingEvent" });
+
+/** A parcel the carrier still has: its order is shipped and it is neither delivered nor failed. */
+export const InFlightShipment = z
+  .object({
+    carrier: z.string(),
+    tracking_no: z.string(),
+    last_code: z.string().nullable(),
+    since: Timestamp.meta({
+      description:
+        "When the last event happened, or when the order shipped if none has",
+    }),
+  })
+  .meta({ id: "InFlightShipment" });
+export type InFlightShipment = z.infer<typeof InFlightShipment>;
 
 const pageQuery = {
   after: z.coerce

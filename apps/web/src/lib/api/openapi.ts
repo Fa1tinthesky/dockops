@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   BookInfo,
   IdempotencyKey,
+  InFlightShipment,
   Item,
   ItemQuery,
   NewItem,
@@ -19,6 +20,8 @@ import {
   pageOf,
   PickLine,
   Problem,
+  Shipment,
+  TrackingEvent,
   Transition,
   Withdraw,
 } from "./schemas";
@@ -215,6 +218,38 @@ export function openApiDocument() {
     description:
       "Every copy in a reserved order, sorted by shelf (aisle, bay, level) so one walk collects them all.",
     responses: { 200: json("Pick lines in walking order", z.array(PickLine)) },
+  });
+  r.registerPath({
+    method: "post",
+    path: "/api/v1/tracking-events",
+    summary: "Carrier webhook: one tracking event for a parcel",
+    description:
+      "Server to server, so no Origin check: the sender signs the raw body. Header Tracker-Signature: " +
+      't=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>"> with TRACKER_WEBHOOK_SECRET, at most 5 minutes old. ' +
+      "Only an event newer than the parcel's last one changes its status; delivered also moves a shipped order to delivered.",
+    request: {
+      headers: z.object({ "tracker-signature": z.string() }),
+      ...body(TrackingEvent),
+    },
+    responses: {
+      201: json("Recorded; the parcel as it now stands", Shipment),
+      200: json("Already recorded (a resend); nothing changed", Shipment),
+      400: problem("Malformed JSON"),
+      401: problem("Signature missing, wrong or too old"),
+      404: problem("No parcel with that carrier and tracking number"),
+      422: problem("Validation failed; errors lists each problem"),
+      503: problem("TRACKER_WEBHOOK_SECRET is not set"),
+    },
+  });
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/shipments/in-flight",
+    summary: "Parcels the carrier still has",
+    description:
+      "Shipments of shipped orders that are neither delivered nor failed, with their last event. The tracker simulation polls this.",
+    responses: {
+      200: json("Parcels in flight", z.array(InFlightShipment)),
+    },
   });
 
   return new OpenApiGeneratorV31(r.definitions).generateDocument({
