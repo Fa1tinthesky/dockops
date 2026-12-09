@@ -6,3 +6,5 @@ minimumReleaseAge: 4320
 allowBuilds:
   sharp: false
   unrs-resolver: false
+  # Pulled in by @google/genai; its postinstall only prints a version-scheme warning.
+  protobufjs: false
