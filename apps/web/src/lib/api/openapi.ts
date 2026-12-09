@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 import {
   BookInfo,
+  Decision,
   IdempotencyKey,
   InFlightShipment,
   Item,
@@ -19,6 +20,8 @@ import {
   Order,
   pageOf,
   PickLine,
+  Proposal,
+  ProposalQuery,
   Problem,
   Shipment,
   TrackingEvent,
@@ -254,6 +257,46 @@ export function openApiDocument() {
       503: problem("TRACKER_WEBHOOK_SECRET is not set"),
     },
   });
+
+  r.registerPath({
+    method: "get",
+    path: "/api/v1/proposals",
+    summary: "What the ops agent asks a supervisor to approve",
+    description:
+      "The agent cannot change an order. Its write tools only add proposals here; nothing happens until one is approved.",
+    request: { query: ProposalQuery },
+    responses: {
+      200: json("Proposals in that status, newest first", z.array(Proposal)),
+    },
+  });
+  for (const [verb, what] of [
+    [
+      "approve",
+      "Runs the order's state-machine step and closes the proposal in one transaction (status executed). If the step is no longer legal, nothing changes and the proposal stays open.",
+    ],
+    [
+      "reject",
+      "Closes the proposal without touching the order (status rejected).",
+    ],
+  ]) {
+    r.registerPath({
+      method: "post",
+      path: `/api/v1/proposals/{id}/${verb}`,
+      summary: `${verb[0].toUpperCase()}${verb.slice(1)} a proposal`,
+      description: what,
+      request: { params: idParam, ...body(Decision) },
+      responses: {
+        200: json("The proposal as it now stands", Proposal),
+        ...writeErrors,
+        404: problem("No such proposal"),
+        409: problem(
+          verb === "approve"
+            ? "Already decided, or the order moved and the step is no longer legal"
+            : "Already decided",
+        ),
+      },
+    });
+  }
 
   return new OpenApiGeneratorV31(r.definitions).generateDocument({
     openapi: "3.1.0",

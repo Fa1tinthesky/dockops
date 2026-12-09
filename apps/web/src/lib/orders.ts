@@ -129,43 +129,49 @@ export async function transitionOrder(
   id: number,
   to: OrderStatus,
 ): Promise<OrderDetail> {
-  return tx(async (c) => {
-    const { rows } = await c.query<{
-      status: OrderStatus;
-      previous_status: OrderStatus | null;
-    }>("select status, previous_status from orders where id = $1 for update", [
+  return tx((c) => applyTransition(c, id, to));
+}
+
+/** The body of transitionOrder, for callers that need the step inside their own transaction (approvals). */
+export async function applyTransition(
+  c: PoolClient,
+  id: number,
+  to: OrderStatus,
+): Promise<OrderDetail> {
+  const { rows } = await c.query<{
+    status: OrderStatus;
+    previous_status: OrderStatus | null;
+  }>("select status, previous_status from orders where id = $1 for update", [
+    id,
+  ]);
+  if (!rows[0]) throw new ApiError(404, "Order not found");
+  const state = {
+    status: rows[0].status,
+    previousStatus: rows[0].previous_status,
+  };
+  if (!canTransition(state, to)) {
+    throw new ApiError(409, "Illegal transition", {
+      detail: `order ${id} cannot go from ${state.status} to ${to}`,
+      allowed: nextStates(state),
+    });
+  }
+  if (to === "shipped") {
+    const label = await c.query("select 1 from shipments where order_id = $1", [
       id,
     ]);
-    if (!rows[0]) throw new ApiError(404, "Order not found");
-    const state = {
-      status: rows[0].status,
-      previousStatus: rows[0].previous_status,
-    };
-    if (!canTransition(state, to)) {
-      throw new ApiError(409, "Illegal transition", {
-        detail: `order ${id} cannot go from ${state.status} to ${to}`,
-        allowed: nextStates(state),
+    if (!label.rows[0])
+      throw new ApiError(409, "No shipping label", {
+        detail: `print a label for order ${id} before shipping it`,
       });
-    }
-    if (to === "shipped") {
-      const label = await c.query(
-        "select 1 from shipments where order_id = $1",
-        [id],
-      );
-      if (!label.rows[0])
-        throw new ApiError(409, "No shipping label", {
-          detail: `print a label for order ${id} before shipping it`,
-        });
-    }
-    await c.query("update orders set status = $2 where id = $1", [id, to]); // the trigger checks again
+  }
+  await c.query("update orders set status = $2 where id = $1", [id, to]); // the trigger checks again
 
-    // Forward steps only: a requeue returns to a state whose stock change already happened.
-    if (state.status !== "exception") {
-      if (to === "reserved") await moveStock(c, id, "in_stock", "reserved");
-      if (to === "shipped") await moveStock(c, id, "reserved", "sold");
-    }
-    return (await getOrder(id, c))!;
-  });
+  // Forward steps only: a requeue returns to a state whose stock change already happened.
+  if (state.status !== "exception") {
+    if (to === "reserved") await moveStock(c, id, "in_stock", "reserved");
+    if (to === "shipped") await moveStock(c, id, "reserved", "sold");
+  }
+  return (await getOrder(id, c))!;
 }
 
 async function moveStock(
