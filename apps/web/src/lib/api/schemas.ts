@@ -175,6 +175,36 @@ export const InFlightShipment = z
   .meta({ id: "InFlightShipment" });
 export type InFlightShipment = z.infer<typeof InFlightShipment>;
 
+export const AuditStatus = z
+  .enum(["proposed", "approved", "rejected", "executed"])
+  .meta({ id: "AuditStatus" });
+
+/** Something the ops agent asks a supervisor to approve. Nothing happens to the order until then. */
+export const Proposal = z
+  .object({
+    id: Id,
+    action: z.enum(["exception", "requeue"]),
+    order_id: Id,
+    to: OrderStatus.meta({
+      description: "The status approving moves the order to",
+    }),
+    reason: z.string(),
+    status: AuditStatus,
+    created_at: Timestamp,
+    updated_at: Timestamp,
+    order_status: OrderStatus.meta({ description: "The order's status now" }),
+    customer_name: z.string(),
+  })
+  .meta({ id: "Proposal" });
+export type Proposal = z.infer<typeof Proposal>;
+
+export const ProposalQuery = z.strictObject({
+  status: AuditStatus.default("proposed"),
+});
+
+/** Approve and reject take an empty JSON body: it is what puts them through the Origin check. */
+export const Decision = z.strictObject({}).meta({ id: "Decision" });
+
 const pageQuery = {
   after: z.coerce
     .number()
