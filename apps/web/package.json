@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",
-    "test:db": "vitest run --project db"
+    "test:db": "vitest run --project db",
+    "test:eval": "vitest run --project eval"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",

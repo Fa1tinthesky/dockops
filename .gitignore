@@ -9,3 +9,5 @@ coverage/
 **/.impeccable/shots/
 **/.impeccable/review/
 **/.impeccable/reference/
+# Report of the last local agent eval run (make eval)
+apps/web/eval/last-report.md
