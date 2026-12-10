@@ -78,7 +78,7 @@ async function handle<C>(
 
 /**
  * Reads and validates a JSON body. Every write endpoint needs its body, so every write passes these checks.
- * There is no login (ADR: localhost only), so the browser is the attack path: any page the operator has open
+ * There is no login (docs/adr/0001-no-login-localhost-only.md), so the browser is the attack path: any page the operator has open
  * can make the browser send requests to localhost. It cannot read the answers, but a write would still land.
  */
 export async function readJson<S extends z.ZodType>(

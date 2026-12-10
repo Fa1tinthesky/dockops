@@ -109,7 +109,7 @@ export async function decide(
         detail: `proposal ${id} is already ${rows[0].status}`,
       });
 
-    let output: Record<string, unknown> = { decided_by: "supervisor" }; // shortcut: no login yet (ADR: localhost only)
+    let output: Record<string, unknown> = { decided_by: "supervisor" }; // shortcut: no login yet (docs/adr/0001-no-login-localhost-only.md)
     if (decision === "approve") {
       const { order_id, to } = rows[0].input;
       const order = await applyTransition(c, order_id, to);
