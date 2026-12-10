@@ -4,3 +4,4 @@
 .git
 .impeccable
 infra
+!infra/db/migrate.sh

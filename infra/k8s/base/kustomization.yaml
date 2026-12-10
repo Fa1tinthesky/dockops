@@ -1,0 +1,25 @@
+# The app as it runs anywhere: database, migrations, web and tracker. Overlays set images and exposure.
+# Secrets are not here: make k8s-up creates the dockops-secrets Secret from .env.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dockops
+labels:
+  - pairs: { app.kubernetes.io/part-of: dockops }
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - migrate.yaml
+  - web.yaml
+  - tracker.yaml
+configMapGenerator:
+  - name: dockops-config
+    literals:
+      - POSTGRES_USER=dockops
+      - POSTGRES_DB=dockops
+      # The password travels as PGPASSWORD (from the Secret), outside the URL, as in compose.
+      - DATABASE_URL=postgres://dockops@postgres:5432/dockops
+      - TRACKER_URL=http://tracker:8080
+      - TRACKER_WEB_URL=http://web:3000
+      - INTERNAL_HOSTS=web:3000 # the tracker's name for us; accepted only on its signed endpoints (proxy.ts)
+      - TRACKER_STEP=20s
+      - SEED=0
