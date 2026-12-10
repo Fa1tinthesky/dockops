@@ -1,4 +1,5 @@
 import { Pool, types, type PoolClient } from "pg";
+import { log } from "@/lib/log";
 
 // bigint (int8) ids and counts arrive as strings by default, since they can exceed 2^53.
 // Ours are identity ids and row counts, far below that, so plain numbers are safe and simpler for clients.
@@ -25,7 +26,7 @@ export function db(): Pool {
     });
     // An idle client losing its connection emits here; unhandled, it would crash the process.
     pool.on("error", (err) =>
-      console.error("postgres pool error", err.message),
+      log.error({ err: err.message }, "postgres pool error"),
     );
     g.dockopsPool = pool;
   }
