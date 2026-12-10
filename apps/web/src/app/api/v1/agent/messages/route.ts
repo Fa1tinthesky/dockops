@@ -11,6 +11,7 @@ import {
 } from "@/lib/agent/loop";
 import { log } from "@/lib/log";
 import { agentQuestions, agentToolCalls, geminiRequests } from "@/lib/metrics";
+import { TOOLS } from "@/lib/agent/tools";
 
 /**
  * Asks the ops agent one question. The answer streams back as JSON lines (one AgentEvent each): text as it
@@ -36,7 +37,10 @@ export const POST = route(async (req) => {
       let failed = false;
       const emit = (e: AgentEvent) => {
         if (e.type === "tool")
-          agentToolCalls.inc({ tool: e.name, ok: String(e.ok) });
+          agentToolCalls.inc({
+            tool: Object.hasOwn(TOOLS, e.name) ? e.name : "unknown", // the name comes from the model
+            ok: String(e.ok),
+          });
         if (e.type === "error") failed = true;
         controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       };

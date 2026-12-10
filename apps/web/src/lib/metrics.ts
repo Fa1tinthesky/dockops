@@ -27,9 +27,38 @@ export const httpDuration = once(
     }),
 );
 
-/** /api/v1/orders/10012/transitions -> /api/v1/orders/:id/transitions: one series per route, not per order. */
-export const routeLabel = (path: string) =>
-  path.replace(/\/\d[\dXx-]*(?=\/|$)/g, "/:id");
+/** Every API route, with its dynamic segment as :id. metrics.test.ts checks it against app/api. */
+export const ROUTES = [
+  "/api/v1/agent/messages",
+  "/api/v1/isbn/:id",
+  "/api/v1/items",
+  "/api/v1/items/:id",
+  "/api/v1/items/:id/withdraw",
+  "/api/v1/openapi.json",
+  "/api/v1/orders",
+  "/api/v1/orders/:id",
+  "/api/v1/orders/:id/label.pdf",
+  "/api/v1/orders/:id/shipment",
+  "/api/v1/orders/:id/transitions",
+  "/api/v1/pick-list",
+  "/api/v1/proposals",
+  "/api/v1/proposals/:id/approve",
+  "/api/v1/proposals/:id/reject",
+  "/api/v1/shipments/in-flight",
+  "/api/v1/tracking-events",
+];
+
+/**
+ * /api/v1/orders/10012/transitions -> /api/v1/orders/:id/transitions: one series per route, not per order.
+ * Anything else is "other", so a client inventing paths cannot create series without limit.
+ */
+export function routeLabel(path: string): string {
+  const template = path.replace(
+    /^(\/api\/v1\/(?:isbn|items|orders|proposals))\/[^/]+/,
+    "$1/:id",
+  );
+  return ROUTES.includes(template) ? template : "other";
+}
 
 export const lookups = once(
   "dockops_isbn_lookups_total",
