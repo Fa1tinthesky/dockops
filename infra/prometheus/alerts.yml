@@ -1,0 +1,27 @@
+# Alert rules. No Alertmanager in this local stack: firing alerts show on Prometheus's Alerts page
+# (http://localhost:9090/alerts) and on the Grafana dashboard.
+groups:
+  - name: dockops
+    rules:
+      - alert: ParcelStuck
+        expr: dockops_stuck_parcels > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} shipped parcels are stuck"
+          description: "A parcel has a failed delivery or no carrier scan for 48 hours. Ask the agent on the Agent screen what to do."
+      - alert: ApiErrorRate
+        expr: |
+          sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_request_duration_seconds_count[5m])) > 0.01
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 1% of API requests fail with 5xx"
+          description: "Search the web logs in Grafana (Loki) for level=error."
+      - alert: GeminiQuotaExhausted
+        expr: increase(dockops_gemini_requests_total{result="quota_exhausted"}[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Gemini's free daily quota is used up"
+          description: "The agent answers with an error until the quota resets. Set GEMINI_MODEL to another model to keep it working."
