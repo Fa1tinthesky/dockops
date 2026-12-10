@@ -12,3 +12,5 @@ coverage/
 # Report of the last local agent eval run (make eval)
 apps/web/eval/last-report.md
 load/k6/last-summary.json
+apps/web/test-results/
+apps/web/playwright-report/
