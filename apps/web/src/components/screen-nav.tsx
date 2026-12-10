@@ -2,18 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Kbd } from "@/components/kbd";
 import { isTyping } from "@/lib/intake";
 
-// Screens come online as build steps land; until then they show disabled, with the key they will answer to.
 const screens = [
   { name: "Board", key: "B", href: "/" },
   { name: "Intake", key: "I", href: "/intake" },
   { name: "Orders", key: "O", href: "/orders" },
   { name: "Pick", key: "P", href: "/pick" },
   { name: "Labels", key: "L", href: "/labels" },
-  { name: "Agent", key: "A", step: 7 },
+  { name: "Agent", key: "A", href: "/agent" },
 ] as const;
 
 const tab =
@@ -22,6 +21,12 @@ const tab =
 export function ScreenNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const currentTab = useRef<HTMLAnchorElement>(null);
+
+  // On a phone the strip scrolls sideways: bring the current tab and its marker into view.
+  useEffect(() => {
+    currentTab.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
 
   // Single-letter jumps between screens, ignored while a text field has focus so typing never navigates.
   useEffect(() => {
@@ -30,51 +35,40 @@ export function ScreenNav() {
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
+        e.repeat || // a held letter jumps once; its repeats must not reach the next screen's keys
         e.defaultPrevented ||
         isTyping(e.target)
       )
         return;
-      const target = screens.find(
-        (s) => "href" in s && s.key === e.key.toUpperCase(),
-      );
-      if (target && "href" in target) {
+      const target = screens.find((s) => s.key === e.key.toUpperCase());
+      // The current screen's own letter is left to that screen (A approves on Agent).
+      if (target && target.href !== pathname) {
         e.preventDefault();
         router.push(target.href);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+  }, [router, pathname]);
 
   return (
     <nav
       aria-label="Screens"
-      className="relative flex min-w-0 overflow-x-auto [mask-image:linear-gradient(to_right,black_80%,transparent)] md:[mask-image:none]"
+      className="relative flex min-w-0 overflow-x-auto pr-14 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_80%,transparent)] md:pr-0 md:[mask-image:none]"
     >
-      {screens.map((s) =>
-        "href" in s ? (
-          <Link
-            key={s.name}
-            href={s.href}
-            aria-current={pathname === s.href ? "page" : undefined}
-            aria-keyshortcuts={s.key}
-            className={`${tab} hover:bg-frame aria-[current=page]:border-b-4 aria-[current=page]:border-sign`}
-          >
-            {s.name}
-            <Kbd>{s.key}</Kbd>
-          </Link>
-        ) : (
-          <span
-            key={s.name}
-            aria-disabled="true"
-            className={`${tab} text-muted`}
-          >
-            {s.name}
-            <span className="sr-only">, arrives in build step {s.step}</span>
-            <Kbd>{s.key}</Kbd>
-          </span>
-        ),
-      )}
+      {screens.map((s) => (
+        <Link
+          key={s.name}
+          href={s.href}
+          ref={pathname === s.href ? currentTab : undefined}
+          aria-current={pathname === s.href ? "page" : undefined}
+          aria-keyshortcuts={s.key}
+          className={`${tab} hover:bg-frame aria-[current=page]:border-b-4 aria-[current=page]:border-sign`}
+        >
+          {s.name}
+          <Kbd>{s.key}</Kbd>
+        </Link>
+      ))}
     </nav>
   );
 }
