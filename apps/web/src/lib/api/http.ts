@@ -3,6 +3,8 @@ import { z } from "zod";
 import { allowedOrigins } from "./origins";
 import { verify } from "./signature";
 import { IdempotencyKey } from "./schemas";
+import { log } from "@/lib/log";
+import { httpDuration, routeLabel } from "@/lib/metrics";
 
 /** Thrown anywhere under a route handler; route() turns it into a problem+json response. */
 export class ApiError extends Error {
@@ -30,22 +32,48 @@ export function problem(
 /** Wraps a route handler: known errors become problem responses, anything else a 500 without internals. */
 export function route<C>(handler: (req: Request, ctx: C) => Promise<Response>) {
   return async (req: Request, ctx: C): Promise<Response> => {
-    try {
-      return await handler(req, ctx);
-    } catch (err) {
-      if (err instanceof ApiError)
-        return problem(err.status, err.title, err.extra);
-      // The database is the last line of defence: the state machine trigger and unique constraints.
-      if (
-        err instanceof DatabaseError &&
-        (err.code === "23514" || err.code === "23505")
-      ) {
-        return problem(409, "Conflict", { detail: err.message });
-      }
-      console.error("unhandled API error", err); // shortcut: console until pino arrives in step 8
-      return problem(500, "Internal error");
-    }
+    const started = performance.now();
+    const res = await handle(handler, req, ctx);
+    const path = new URL(req.url).pathname;
+    const seconds = (performance.now() - started) / 1000;
+    httpDuration.observe(
+      { method: req.method, route: routeLabel(path), status: res.status },
+      seconds,
+    );
+    // One line per request: the path, never the body or query, which can carry customer data.
+    log.info(
+      {
+        method: req.method,
+        path,
+        status: res.status,
+        ms: Math.round(seconds * 1000),
+      },
+      "request",
+    );
+    return res;
   };
+}
+
+async function handle<C>(
+  handler: (req: Request, ctx: C) => Promise<Response>,
+  req: Request,
+  ctx: C,
+): Promise<Response> {
+  try {
+    return await handler(req, ctx);
+  } catch (err) {
+    if (err instanceof ApiError)
+      return problem(err.status, err.title, err.extra);
+    // The database is the last line of defence: the state machine trigger and unique constraints.
+    if (
+      err instanceof DatabaseError &&
+      (err.code === "23514" || err.code === "23505")
+    ) {
+      return problem(409, "Conflict", { detail: err.message });
+    }
+    log.error({ err, path: new URL(req.url).pathname }, "unhandled API error");
+    return problem(500, "Internal error");
+  }
 }
 
 /**

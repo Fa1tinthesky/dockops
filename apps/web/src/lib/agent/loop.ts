@@ -172,6 +172,14 @@ export function geminiGenerate(): Generate | null {
     ai.models.generateContentStream({ model: model(), contents, config });
 }
 
+/** A Gemini failure as a metric label: which limit was hit, or another kind of failure; null if not Gemini's. */
+export function geminiErrorKind(err: unknown): string | null {
+  if (!(err instanceof GeminiError)) return null; // not Gemini's: a tool or the database failed
+  if (err.status === 429)
+    return /per day/i.test(err.message) ? "quota_exhausted" : "rate_limited";
+  return err.status === 503 ? "overloaded" : "error";
+}
+
 /** A Gemini failure in words the supervisor can act on. */
 export function geminiErrorMessage(err: unknown): string | null {
   if (!(err instanceof GeminiError)) return null;

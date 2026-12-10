@@ -7,6 +7,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/http";
 import {
+  geminiErrorKind,
   geminiErrorMessage,
   MAX_ROUNDS,
   runAgent,
@@ -206,5 +207,17 @@ describe("geminiErrorMessage", () => {
 
   it("leaves errors that are not Gemini's to the caller", () => {
     expect(geminiErrorMessage(new Error("boom"))).toBeNull();
+    expect(geminiErrorKind(new Error("boom"))).toBeNull();
+  });
+
+  it("labels each kind of Gemini failure for the metrics", () => {
+    expect(geminiErrorKind(gemini(429, "requests per minute"))).toBe(
+      "rate_limited",
+    );
+    expect(
+      geminiErrorKind(gemini(429, "requests per day limit exceeded")),
+    ).toBe("quota_exhausted");
+    expect(geminiErrorKind(gemini(503, "overloaded"))).toBe("overloaded");
+    expect(geminiErrorKind(gemini(400, "bad request"))).toBe("error");
   });
 });

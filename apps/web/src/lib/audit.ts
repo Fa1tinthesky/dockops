@@ -7,6 +7,7 @@ import type { Proposal } from "@/lib/api/schemas";
 import { db, tx, type Queryable } from "@/lib/db";
 import { canTransition, type OrderStatus } from "@/lib/order-state";
 import { applyTransition } from "@/lib/orders";
+import { proposals } from "@/lib/metrics";
 
 export type ProposalAction = Proposal["action"];
 
@@ -47,7 +48,7 @@ export async function propose(
   orderId: number,
   reason: string,
 ): Promise<Proposal> {
-  return tx(async (c) => {
+  const proposal = await tx(async (c) => {
     const { rows } = await c.query<{
       status: OrderStatus;
       previous_status: OrderStatus | null;
@@ -81,6 +82,8 @@ export async function propose(
       });
     return (await getProposal(inserted.rows[0].id, c))!;
   });
+  proposals.inc({ action, decision: "proposed" }); // after commit, so a rolled-back proposal is never counted
+  return proposal;
 }
 
 /**
@@ -92,7 +95,7 @@ export async function decide(
   id: number,
   decision: "approve" | "reject",
 ): Promise<Proposal> {
-  return tx(async (c: PoolClient) => {
+  const decided = await tx(async (c: PoolClient) => {
     const { rows } = await c.query<{
       status: Proposal["status"];
       input: { order_id: number; to: OrderStatus };
@@ -118,6 +121,11 @@ export async function decide(
     );
     return (await getProposal(id, c))!;
   });
+  proposals.inc({
+    action: decided.action,
+    decision: decision === "approve" ? "approved" : "rejected",
+  });
+  return decided;
 }
 
 /** Logs one read-tool call, so the trail shows what the agent looked at before it proposed anything. */
