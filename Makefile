@@ -11,7 +11,7 @@ SUDO_HOME := $(if $(SUDO_USER),$(shell getent passwd $(SUDO_USER) | cut -d: -f6)
 export PATH := $(PATH)$(if $(SUDO_HOME),:$(SUDO_HOME)/.local/bin)
 KUBECTL := kubectl --context kind-dockops -n dockops
 
-.PHONY: help dev test test-db test-api eval lint fmt up down migrate seed db-reset k8s-up k8s-smoke k8s-down load
+.PHONY: help dev test test-db test-api eval lint fmt up down migrate seed db-reset k8s-up k8s-smoke k8s-down load e2e
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-9s %s\n", $$1, $$2}'
@@ -38,6 +38,10 @@ eval: export GEMINI_API_KEY := $(or $(shell sed -n 's/^GEMINI_API_KEY_PLUS=//p' 
 eval: export GEMINI_MODEL ?= $(shell sed -n 's/^GEMINI_MODEL=//p' .env 2>/dev/null)
 eval: ## Agent eval with the real Gemini on a throwaway database (smoke set; EVAL=all for every scenario)
 	pnpm --filter web test:eval; status=$$?; cat apps/web/eval/last-report.md 2>/dev/null; exit $$status
+
+e2e: ## Browser tests (Playwright, installed Chrome) on a throwaway database; needs make up or make dev
+	pnpm --filter web build
+	pnpm --filter web test:e2e
 
 lint: ## Prettier check, ESLint, TypeScript, gofmt, go vet
 	pnpm format:check
