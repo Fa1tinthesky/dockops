@@ -11,7 +11,7 @@ SUDO_HOME := $(if $(SUDO_USER),$(shell getent passwd $(SUDO_USER) | cut -d: -f6)
 export PATH := $(PATH)$(if $(SUDO_HOME),:$(SUDO_HOME)/.local/bin)
 KUBECTL := kubectl --context kind-dockops -n dockops
 
-.PHONY: help dev test test-db test-api eval lint fmt up down migrate seed db-reset k8s-up k8s-smoke k8s-down
+.PHONY: help dev test test-db test-api eval lint fmt up down migrate seed db-reset k8s-up k8s-smoke k8s-down load
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-9s %s\n", $$1, $$2}'
@@ -93,3 +93,6 @@ k8s-smoke: ## Check the kind deployment, including a web pod replaced without fa
 
 k8s-down: ## Remove the kind cluster and everything in it
 	kind delete cluster --name dockops
+
+load: ## Load test with k6 against kind (writes on); BASE_URL=http://localhost:3000 for compose, reads only
+	k6 run load/k6/warehouse.js
