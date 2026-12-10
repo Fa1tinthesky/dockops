@@ -12,7 +12,7 @@ import { listStuckParcels, orderScans } from "@/lib/shipments";
 
 export type ToolResult = {
   output: unknown;
-  summary: string; // one line for the chat, e.g. "3 parcels"
+  summary: string; // one line for the chat, e.g. "3 parcels"; codes in backticks, which the chat sets in mono
   proposal?: Proposal;
 };
 
@@ -58,7 +58,10 @@ export const TOOLS = {
           last_scan: o.shipment.events[0] ?? null,
         },
       }));
-      return { output, summary: `${output.length} ${status} orders` };
+      return {
+        output,
+        summary: `${output.length} ${status} ${output.length === 1 ? "order" : "orders"}`,
+      };
     },
   }),
 
@@ -68,7 +71,7 @@ export const TOOLS = {
     schema: z.strictObject({ order_id: OrderId }),
     run: async ({ order_id }) => {
       const o = await getOrder(order_id);
-      if (!o) return { output: null, summary: `no order ${order_id}` };
+      if (!o) return { output: null, summary: `no order \`${order_id}\`` };
       const output = {
         order_id: o.id,
         status: o.status,
@@ -89,7 +92,7 @@ export const TOOLS = {
           scans: await orderScans(o.id),
         },
       };
-      return { output, summary: `order ${o.id}, ${o.status}` };
+      return { output, summary: `order \`${o.id}\`, ${o.status}` };
     },
   }),
 
@@ -101,7 +104,10 @@ export const TOOLS = {
     }),
     run: async ({ hours }) => {
       const output = await listStuckParcels(hours);
-      return { output, summary: `${output.length} parcels` };
+      return {
+        output,
+        summary: `${output.length} ${output.length === 1 ? "parcel" : "parcels"}`,
+      };
     },
   }),
 
@@ -116,7 +122,7 @@ export const TOOLS = {
           proposal_id: proposal.id,
           status: "waiting for the supervisor",
         },
-        summary: `proposal ${proposal.id}`,
+        summary: `proposal \`${proposal.id}\``,
         proposal,
       };
     },
@@ -133,7 +139,7 @@ export const TOOLS = {
           proposal_id: proposal.id,
           status: "waiting for the supervisor",
         },
-        summary: `proposal ${proposal.id}`,
+        summary: `proposal \`${proposal.id}\``,
         proposal,
       };
     },
