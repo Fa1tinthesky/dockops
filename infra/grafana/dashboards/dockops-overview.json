@@ -248,7 +248,11 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "custom": {
+            "axisSoftMin": 0,
+            "axisSoftMax": 0.05
+          }
         },
         "overrides": []
       },
