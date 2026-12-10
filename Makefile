@@ -7,7 +7,7 @@ TRACKER := services/tracker
 export DATABASE_URL ?= postgres://dockops@localhost:5433/dockops
 export PGPASSWORD ?= $(or $(shell sed -n 's/^POSTGRES_PASSWORD=//p' .env 2>/dev/null),dockops)
 
-.PHONY: help dev test test-db test-api lint fmt up down migrate seed db-reset k8s-up
+.PHONY: help dev test test-db test-api eval lint fmt up down migrate seed db-reset k8s-up
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-9s %s\n", $$1, $$2}'
@@ -28,6 +28,12 @@ test-db: ## SQL tests on a throwaway database: migrate twice, seed, supabase/tes
 
 test-api: ## API integration tests (Vitest) on a throwaway database; needs psql and make up or make dev
 	pnpm --filter web test:db
+
+# The eval prefers its own key (GEMINI_API_KEY_PLUS), so test runs never use up the quota of the app's key.
+eval: export GEMINI_API_KEY := $(or $(shell sed -n 's/^GEMINI_API_KEY_PLUS=//p' .env 2>/dev/null),$(shell sed -n 's/^GEMINI_API_KEY=//p' .env 2>/dev/null))
+eval: export GEMINI_MODEL ?= $(shell sed -n 's/^GEMINI_MODEL=//p' .env 2>/dev/null)
+eval: ## Agent eval with the real Gemini on a throwaway database (smoke set; EVAL=all for every scenario)
+	pnpm --filter web test:eval; status=$$?; cat apps/web/eval/last-report.md 2>/dev/null; exit $$status
 
 lint: ## Prettier check, ESLint, TypeScript, gofmt, go vet
 	pnpm format:check

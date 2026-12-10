@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// Two projects: unit tests need nothing; *.db.test.ts run against a throwaway database (test/db-setup.ts).
+// Unit tests need nothing; *.db.test.ts and the agent eval (eval/, real Gemini) run on a throwaway database (test/db-setup.ts).
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
@@ -21,6 +21,16 @@ export default defineConfig({
           globalSetup: ["test/db-setup.ts"],
           setupFiles: ["test/db-env.ts"],
           fileParallelism: false, // files share one database; one at a time keeps them from racing
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "eval",
+          include: ["eval/**/*.eval.ts"],
+          globalSetup: ["test/db-setup.ts"],
+          setupFiles: ["test/db-env.ts"],
+          fileParallelism: false,
         },
       },
     ],

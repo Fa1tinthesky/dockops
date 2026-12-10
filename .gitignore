@@ -4,3 +4,5 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+# Report of the last local agent eval run (make eval)
+apps/web/eval/last-report.md

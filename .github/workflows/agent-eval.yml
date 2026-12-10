@@ -1,0 +1,45 @@
+name: agent-eval
+
+# Runs only when started by hand: every scenario asks the real Gemini, and the free tier allows few requests a day.
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "smoke (3 scenarios, about 6 requests) or all (7, about 25)"
+        type: choice
+        options: [smoke, all]
+        default: smoke
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Same digest as infra/docker-compose.yml and ci.yml: bump all three together.
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Agent eval (the table goes to the job summary)
+        run: pnpm --filter web test:eval
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          EVAL: ${{ inputs.scenarios }}
