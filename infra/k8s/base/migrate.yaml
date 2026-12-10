@@ -1,0 +1,38 @@
+# Applies pending migrations, then seeds demo data if SEED=1 and there are no orders yet.
+# A Job's pod template cannot change, so make k8s-up deletes the old Job first; migrate.sh skips
+# what is applied, so running it again is safe.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+spec:
+  backoffLimit: 10 # retries while Postgres is still starting
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext: { runAsNonRoot: true, runAsUser: 999 } # postgres in the image
+      containers:
+        - name: migrate
+          image: dockops/migrate
+          envFrom: [{ configMapRef: { name: dockops-config } }]
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: dockops-secrets, key: POSTGRES_PASSWORD },
+                }
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              sh infra/db/migrate.sh
+              if [ "$SEED" = 1 ] && [ -z "$(psql -d "$DATABASE_URL" -tAc 'select 1 from orders limit 1')" ]; then
+                psql -d "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction -f supabase/seed.sql
+                echo "demo data seeded"
+              fi
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 128Mi }

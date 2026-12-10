@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web # the tracker calls http://web:3000, the name INTERNAL_HOSTS accepts
+spec:
+  selector: { app: web }
+  ports: [{ port: 3000, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } # never below two serving pods during a rollout
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # node in the image; named users cannot be checked by runAsNonRoot
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: dockops/web
+          ports: [{ name: http, containerPort: 3000 }]
+          envFrom: [{ configMapRef: { name: dockops-config } }]
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: dockops-secrets, key: POSTGRES_PASSWORD },
+                }
+            - name: TRACKER_WEBHOOK_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: dockops-secrets, key: TRACKER_WEBHOOK_SECRET },
+                }
+            - name: GEMINI_API_KEY # empty: the agent answers 503, everything else works
+              valueFrom:
+                {
+                  secretKeyRef:
+                    {
+                      name: dockops-secrets,
+                      key: GEMINI_API_KEY,
+                      optional: true,
+                    },
+                }
+            - name: GEMINI_MODEL
+              valueFrom:
+                {
+                  secretKeyRef:
+                    {
+                      name: dockops-secrets,
+                      key: GEMINI_MODEL,
+                      optional: true,
+                    },
+                }
+          # A dead database fails /readyz: the pod leaves the Service but is not restarted.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          # /healthz only says the process answers; restarting cannot fix a database outage.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          # Keep serving while the endpoint removal reaches every node, so a rollout drops no request.
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: next-cache, mountPath: /app/apps/web/.next/cache }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: next-cache, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }

@@ -1,0 +1,19 @@
+# Local kind cluster: images loaded by make k8s-up, web on http://localhost:8000, demo data seeded.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+images:
+  - { name: dockops/web, newTag: dev }
+  - { name: dockops/tracker, newTag: dev }
+  - { name: dockops/migrate, newTag: dev }
+configMapGenerator:
+  - name: dockops-config
+    behavior: merge
+    literals:
+      - ALLOWED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
+      - SEED=1
+patches:
+  - target: { kind: Service, name: web }
+    patch: |-
+      - { op: replace, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30080 }

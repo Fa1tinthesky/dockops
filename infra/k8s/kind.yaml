@@ -1,0 +1,8 @@
+# Local cluster for make k8s-up. The web Service's NodePort 30080 is published on 127.0.0.1:8000 only.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: dockops
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8000, listenAddress: 127.0.0.1 }

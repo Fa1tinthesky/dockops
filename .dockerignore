@@ -3,3 +3,4 @@
 **/.env*
 .git
 infra
+!infra/db/migrate.sh
