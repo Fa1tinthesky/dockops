@@ -1,7 +1,18 @@
-import type { Content, GenerateContentResponse, Part } from "@google/genai";
+import {
+  ApiError as GeminiError,
+  type Content,
+  type GenerateContentResponse,
+  type Part,
+} from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/http";
-import { MAX_ROUNDS, runAgent, type AgentEvent, type Generate } from "./loop";
+import {
+  geminiErrorMessage,
+  MAX_ROUNDS,
+  runAgent,
+  type AgentEvent,
+  type Generate,
+} from "./loop";
 import type { ToolResult } from "./tools";
 
 // The fake plays back one streamed reply per call: each reply is a list of chunks, each chunk a list of parts.
@@ -169,5 +180,31 @@ describe("runAgent", () => {
       /SAFETY/,
     );
     expect(history).toEqual([]);
+  });
+});
+
+describe("geminiErrorMessage", () => {
+  const gemini = (status: number, message: string) =>
+    new GeminiError({ status, message });
+
+  it("tells the per-minute limit from the daily quota, with when it resets", () => {
+    expect(
+      geminiErrorMessage(gemini(429, "Too many requests per minute")),
+    ).toMatch(/Wait a minute/);
+    const daily = (wait: string) =>
+      geminiErrorMessage(
+        gemini(
+          429,
+          `Generate content requests per day limit exceeded on Free Tier.\nPlease retry in ${wait}.`,
+        ),
+      );
+    expect(daily("7h20m19.18s")).toMatch(
+      /daily quota is used up\. It resets in about 7 h/,
+    );
+    expect(daily("42m3.5s")).toMatch(/resets in about 42 min/);
+  });
+
+  it("leaves errors that are not Gemini's to the caller", () => {
+    expect(geminiErrorMessage(new Error("boom"))).toBeNull();
   });
 });
