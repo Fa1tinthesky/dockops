@@ -1,8 +1,8 @@
 # DOCK/OPS
 
-A warehouse console for a used-book seller. Books are scanned in, orders move through a strict shipping
-state machine, labels are printed, a simulated carrier sends tracking scans, and an AI ops agent helps find
-stuck parcels. Every change the agent wants waits for a person to approve it.
+A warehouse console for a used-book seller. Operators scan books in, move orders through a strict shipping
+state machine and print labels. A simulated carrier sends tracking scans, and an AI ops agent helps find
+stuck parcels; every change it suggests waits for a person to approve it.
 
 The operator works keyboard first. The promise from [PRODUCT.md](PRODUCT.md): scan to saved in under 3
 seconds with zero mouse, and no parcel silently stuck.
@@ -19,27 +19,27 @@ seconds with zero mouse, and no parcel silently stuck.
 
 | What                         | Result                          | How                                                                                                                                                                                              |
 | ---------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Scan to saved, keyboard only | 316–384 ms (limit 3 s)          | `make e2e`: Playwright in Chrome. Open Library is stubbed, so the time is the app's own; a real lookup adds Open Library's response time. A fixture fails any test that sees a mouse press.      |
-| API under a warehouse shift  | 285 req/s, p95 13 ms, 0% failed | `make load`: k6, 20 virtual operators for 1 min 45 s against the kind deployment, reads plus 1,001 intake-to-packed write flows. This is latency at that load, not the maximum the app can take. |
+| Scan to saved, keyboard only | 316 to 384 ms (limit 3 s)       | `make e2e`: Playwright in Chrome. Open Library is stubbed, so the time is the app's own; a real lookup adds Open Library's response time. A fixture fails any test that sees a mouse press.      |
+| API under a warehouse shift  | 285 req/s, p95 13 ms, 0% failed | `make load`: k6, 20 virtual operators for 1 min 45 s against the kind deployment, reads plus 1,001 intake-to-packed write flows. It shows latency at that load; the app never reached its limit. |
 | Pod replaced under traffic   | 0 of 60 requests failed         | `make k8s-smoke`: deletes a web pod while requests keep coming.                                                                                                                                  |
 | Agent eval                   | 7 of 7 scenarios                | `make eval`: the real Gemini on a throwaway database, including off-topic and prompt-injection cases.                                                                                            |
 
 ## What is in it
 
-- **Web** (`apps/web`): Next.js 16, React 19, TypeScript, Tailwind. Six screens: Board, Intake, Orders, Pick,
+- Web (`apps/web`): Next.js 16, React 19, TypeScript, Tailwind. Six screens: Board, Intake, Orders, Pick,
   Labels (4×6 PDF) and Agent. A versioned REST API under `/api/v1` with problem+json errors and an OpenAPI
   document at `/api/v1/openapi.json`.
-- **Database**: Postgres 17 with plain SQL migrations (`supabase/migrations`, Supabase CLI compatible). The
-  order state machine is enforced by a trigger, not only in code.
-- **Tracker** (`services/tracker`): a Go service playing the carrier. It sends signed tracking webhooks, and
+- Database: Postgres 17 with plain SQL migrations (`supabase/migrations`, Supabase CLI compatible). A
+  trigger enforces the order state machine, so no client can skip a step.
+- Tracker (`services/tracker`): a Go service playing the carrier. It sends signed tracking webhooks, and
   some parcels fail or go silent on purpose.
-- **Ops agent**: Gemini with tool calls, streamed to the screen as NDJSON. Read tools plus two tools that only
-  propose a change.
-- **Observability**: JSON logs (pino, Go slog) shipped to Loki by Alloy, Prometheus metrics for API latency,
+- Ops agent: Gemini with tool calls, streamed to the screen as NDJSON. It has read tools and two tools that
+  can only propose a change.
+- Observability: JSON logs (pino, Go slog) shipped to Loki by Alloy, Prometheus metrics for API latency,
   stuck parcels, lookups and the agent, a provisioned Grafana dashboard and three alert rules.
-- **Kubernetes**: a kustomize base plus a kind overlay, with probes, a pause before shutdown, non-root
+- Kubernetes: a kustomize base plus a kind overlay, with probes, a pause before shutdown, non-root
   containers and read-only filesystems.
-- **CI** (GitHub Actions): lint, types, unit, SQL and API tests, the browser tests, image builds and a deploy
+- CI (GitHub Actions): lint, types, unit, SQL and API tests, the browser tests, image builds and a deploy
   to a throwaway kind cluster. The agent eval runs on demand.
 
 ```mermaid
@@ -58,8 +58,8 @@ flowchart LR
 
 ## Run it
 
-Needs Docker, Node 24 with pnpm, and Go 1.27 for `make dev` and the tracker's tests. `cp .env.example .env` first: every value has
-a local default, and `GEMINI_API_KEY` is only needed for the agent.
+You need Docker, Node 24 with pnpm, and Go 1.27 for `make dev` and the tracker's tests. Start with
+`cp .env.example .env`. Every value has a local default, and only the agent needs `GEMINI_API_KEY`.
 
 ```sh
 make up        # whole stack: web :3000, Grafana :3001 (admin/admin), Prometheus :9090
@@ -95,12 +95,13 @@ The visual system ("Terminal Yellow", one sign band per screen, codes in mono) i
 
 ## Known limits
 
-- No login ([ADR 1](docs/adr/0001-no-login-localhost-only.md)): fine for one warehouse PC, not for a network.
-- An exception records where the order came from, not why it stopped.
+- No login ([ADR 1](docs/adr/0001-no-login-localhost-only.md)). That is safe on one warehouse PC; a networked
+  setup needs a login first.
+- An exception records the order's previous state but no reason.
 - Pick ticks live in the page: a reload forgets a half-picked order.
 - Camera scanning opens and loads, but has not decoded a barcode from a real camera yet.
 - One parcel per order.
 - The one-shot `migrate` container finishes before Alloy discovers it, so its logs never reach Loki.
-- Alerts show on Prometheus's Alerts page and the dashboard. There is no Alertmanager sending them anywhere.
+- Alerts show on Prometheus's Alerts page and the dashboard. No Alertmanager sends them anywhere else.
 
 Smaller shortcuts are marked in the code: `grep -rn "shortcut:"` lists them, each with when to fix it.

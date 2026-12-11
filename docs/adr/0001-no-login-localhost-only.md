@@ -24,5 +24,5 @@ No login in the MVP. Instead:
 
 - Anyone with a shell on the warehouse PC is trusted. That is acceptable for one machine, and wrong for
   anything reachable over a network.
-- Audit rows record `decided_by: "supervisor"`, not a person (`lib/audit.ts`).
+- Audit rows record `decided_by: "supervisor"`, because there is no user to name (`lib/audit.ts`).
 - Moving to a hosted setup means adding a login first. The Origin and Host checks stay useful behind it.
