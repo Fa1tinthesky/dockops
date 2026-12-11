@@ -19,6 +19,6 @@ wrong, and it reads text that customers wrote, such as names and addresses. That
 
 ## Consequences
 
-- A wrong or manipulated answer costs a supervisor's glance, not a parcel. The eval
-  (`apps/web/eval/agent.eval.ts`) includes a prompt-injection scenario.
-- The agent cannot fix anything on its own, even when it is right. That is deliberate at this stage.
+- A wrong or manipulated proposal is caught when the supervisor reads it, before any order changes. The
+  eval (`apps/web/eval/agent.eval.ts`) includes a prompt-injection scenario.
+- By design at this stage, the agent cannot fix anything on its own, even when it is right.
