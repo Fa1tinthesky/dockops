@@ -72,7 +72,7 @@ services:
     image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e # stock single-binary config with filesystem storage is enough locally
 
   alloy:
-    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       # The Docker socket is root-equivalent on the host, :ro or not. Local dev only;
