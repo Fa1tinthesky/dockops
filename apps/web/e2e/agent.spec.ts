@@ -27,12 +27,16 @@ test("A approves a proposal, R then R rejects one", async ({ page, db }) => {
   await propose(db, second, "Address unknown at the depot.");
 
   await page.goto("/agent");
-  await expect(page.getByText(`Decide on order ${first}`)).toBeVisible(); // oldest proposal first
+  await expect(
+    page.getByRole("heading", { name: `Decide on order ${first}` }),
+  ).toBeVisible(); // oldest proposal first
 
   await page.keyboard.press("a");
   await expect.poll(() => status(db, first)).toBe("exception");
 
-  await expect(page.getByText(`Decide on order ${second}`)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: `Decide on order ${second}` }),
+  ).toBeVisible();
   await page.keyboard.press("r");
   await expect(
     page.getByText(`Reject the proposal for order ${second}?`),
